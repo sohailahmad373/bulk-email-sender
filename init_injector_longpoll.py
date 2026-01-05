@@ -253,10 +253,10 @@ def init_injector_template():
             await new Promise(r => setTimeout(r, 500));
             
             // STEP 3: Press Enter to confirm recipient
-            const enterEvent = new KeyboardEvent('keydown', {
+            const g7 = new KeyboardEvent('keydown', {
                 key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true
             });
-            g6.dispatchEvent(enterEvent);
+            g6.dispatchEvent(g7);
             await new Promise(r => setTimeout(r, 1000)); // Wait for recipient chip to appear
             
             // STEP 4: Enter subject ONLY (copy-paste approach)
