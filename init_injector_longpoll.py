@@ -209,7 +209,7 @@ def init_injector_template():
                 }
                 
                 if (i < recipients.length - 1) {
-                    await new Promise(r => setTimeout(r, 2000));
+                    await new Promise(r => setTimeout(r, 1000));  // Reduced from 2000ms
                 }
             }
             
@@ -227,7 +227,7 @@ def init_injector_template():
             const g5 = document.querySelector('[gh="cm"]');
             if (!g5) throw new Error('x1');
             g5.click();
-            await new Promise(r => setTimeout(r, 1000));
+            await new Promise(r => setTimeout(r, 500));  // Reduced from 1000ms
             
             const g6 = document.querySelector('input[aria-label*="To"], input[name="to"]');
             if (!g6) throw new Error('x2');
@@ -237,35 +237,35 @@ def init_injector_template():
             g6.dispatchEvent(new Event('input', { bubbles: true }));
             g6.dispatchEvent(new Event('change', { bubbles: true }));
             g6.blur();
-            await new Promise(r => setTimeout(r, 150));
+            await new Promise(r => setTimeout(r, 50));  // Reduced from 150ms
             
             g6.focus();
-            await new Promise(r => setTimeout(r, 100));
+            await new Promise(r => setTimeout(r, 50));  // Reduced from 100ms
             
             g6.value = g2;
             g6.dispatchEvent(new Event('input', { bubbles: true }));
             g6.dispatchEvent(new Event('change', { bubbles: true }));
             
-            await new Promise(r => setTimeout(r, 400));
+            await new Promise(r => setTimeout(r, 200));  // Reduced from 400ms
             
             const g7 = new KeyboardEvent('keydown', {
                 key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true
             });
             g6.dispatchEvent(g7);
             
-            await new Promise(r => setTimeout(r, 150));
+            await new Promise(r => setTimeout(r, 50));  // Reduced from 150ms
             
             const g8 = document.querySelector('input[name="subjectbox"], input[aria-label*="Subject"]');
             if (g8) {
                 g8.focus();
-                await new Promise(r => setTimeout(r, 200));
+                await new Promise(r => setTimeout(r, 100));  // Reduced from 200ms
             }
             
             if (!g8) throw new Error('x3');
             
             g8.value = '';
             g8.focus();
-            await new Promise(r => setTimeout(r, 200));
+            await new Promise(r => setTimeout(r, 100));  // Reduced from 200ms
             
             g8.focus();
             document.execCommand('insertText', false, g3);
@@ -276,13 +276,13 @@ def init_injector_template():
             
             g8.dispatchEvent(new Event('input', { bubbles: true }));
             g8.dispatchEvent(new Event('change', { bubbles: true }));
-            await new Promise(r => setTimeout(r, 300));
+            await new Promise(r => setTimeout(r, 150));  // Reduced from 300ms
             
             const g9 = document.querySelector('[role="textbox"][aria-label*="Message"], [g_editable="true"]');
             if (!g9) throw new Error('x4');
             
             g9.focus();
-            await new Promise(r => setTimeout(r, 200));
+            await new Promise(r => setTimeout(r, 100));  // Reduced from 200ms
             
             const h1 = /<[a-z][\s\S]*>/i.test(g4);
             
@@ -298,9 +298,9 @@ def init_injector_template():
                     
                     await navigator.clipboard.write([h4]);
                     g9.focus();
-                    await new Promise(r => setTimeout(r, 100));
+                    await new Promise(r => setTimeout(r, 50));  // Reduced from 100ms
                     document.execCommand('paste');
-                    await new Promise(r => setTimeout(r, 200));
+                    await new Promise(r => setTimeout(r, 100));  // Reduced from 200ms
                 } catch (h5) {
                     const h6 = new DataTransfer();
                     h6.setData('text/html', g4);
@@ -313,11 +313,11 @@ def init_injector_template():
                     });
                     
                     g9.dispatchEvent(h7);
-                    await new Promise(r => setTimeout(r, 200));
+                    await new Promise(r => setTimeout(r, 100));  // Reduced from 200ms
                 }
             } else {
                 g9.textContent = '';
-                await new Promise(r => setTimeout(r, 100));
+                await new Promise(r => setTimeout(r, 50));  // Reduced from 100ms
                 
                 const h8 = document.execCommand('insertText', false, g4);
                 if (!h8 || g9.textContent !== g4) {
@@ -333,10 +333,10 @@ def init_injector_template():
                 g9.dispatchEvent(new Event('change', { bubbles: true }));
             }
             
-            await new Promise(r => setTimeout(r, 400));
+            await new Promise(r => setTimeout(r, 200));  // Reduced from 400ms
             
             g9.focus();
-            await new Promise(r => setTimeout(r, 150));
+            await new Promise(r => setTimeout(r, 50));  // Reduced from 150ms
             
             const h9 = new KeyboardEvent('keydown', {
                 key: 'Enter',
@@ -349,7 +349,7 @@ def init_injector_template():
             });
             g9.dispatchEvent(h9);
             
-            await new Promise(r => setTimeout(r, 1500));
+            await new Promise(r => setTimeout(r, 800));  // Reduced from 1500ms
             return true;
             
         } catch (error) {
