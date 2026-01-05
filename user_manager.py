@@ -39,16 +39,23 @@ def create_user(username: str, password: str, role: str,
     
     # Check normal user limit
     if role == 'normal':
-        import system_settings
-        max_normal_users = system_settings.get_max_normal_users()
-        
-        # Count current normal users
-        count_query = "SELECT COUNT(*) as count FROM users WHERE role = 'normal' AND is_active = TRUE"
-        result = db.execute_query(count_query, fetch_one=True)
-        current_count = result['count'] if result else 0
-        
-        if current_count >= max_normal_users:
-            raise ValueError(f"Maximum number of normal users ({max_normal_users}) reached. Contact administrator to increase limit.")
+        try:
+            import system_settings
+            max_normal_users = system_settings.get_max_normal_users()
+            
+            # Count current normal users
+            count_query = "SELECT COUNT(*) as count FROM users WHERE role = 'normal' AND is_active = TRUE"
+            result = db.execute_query(count_query, fetch_one=True)
+            current_count = result['count'] if result else 0
+            
+            if current_count >= max_normal_users:
+                raise ValueError(f"Maximum number of normal users ({max_normal_users}) reached. Contact administrator to increase limit.")
+        except ImportError:
+            # System settings not available, skip check
+            pass
+        except Exception as e:
+            # Log error but don't block user creation
+            logger.warning(f"Could not check user limit: {e}")
     
     # Check if username already exists
     existing_user = get_user_by_username(username)

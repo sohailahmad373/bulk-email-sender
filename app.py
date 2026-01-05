@@ -1370,6 +1370,28 @@ if __name__ == '__main__':
         logger.error("✗ Database connection failed")
         exit(1)
     
+    # Initialize system settings (create table if needed)
+    logger.info("Initializing system settings...")
+    try:
+        import system_settings
+        
+        # Create table if it doesn't exist
+        create_table_sql = """
+        CREATE TABLE IF NOT EXISTS system_settings (
+            key VARCHAR(100) PRIMARY KEY,
+            value TEXT NOT NULL,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+        db.execute_update(create_table_sql)
+        
+        # Initialize default settings
+        system_settings.initialize_default_settings()
+        logger.info("✓ System settings initialized")
+    except Exception as e:
+        logger.warning(f"System settings initialization failed: {e}")
+        logger.info("Continuing without system settings...")
+    
     logger.info(f"Starting Flask app with Long Polling on {Config.HOST}:{Config.PORT}")
     logger.info(f"Scalability settings: DB Pool={Config.DB_POOL_MIN}-{Config.DB_POOL_MAX}, "
                 f"LongPoll={Config.LONG_POLL_TIMEOUT}s, Dashboard={'Enabled' if Config.ENABLE_DASHBOARD_LONGPOLL else 'Disabled'}")
