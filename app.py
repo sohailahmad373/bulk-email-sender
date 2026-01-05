@@ -766,6 +766,90 @@ def revoke_all_injector_tokens():
 
 
 # ============================================================================
+# SYSTEM SETTINGS ENDPOINTS (Superuser Only)
+# ============================================================================
+
+@app.route('/api/settings', methods=['GET'])
+@require_role('superuser')
+def get_system_settings():
+    """Get all system settings"""
+    import system_settings
+    
+    try:
+        settings = system_settings.get_all_settings()
+        return jsonify(settings), 200
+    except Exception as e:
+        logger.error(f"Error getting settings: {e}")
+        return jsonify({'error': 'Failed to get settings'}), 500
+
+
+@app.route('/api/settings/max-normal-users', methods=['GET'])
+@require_role('superuser')
+def get_max_normal_users_setting():
+    """Get maximum normal users limit"""
+    import system_settings
+    
+    try:
+        limit = system_settings.get_max_normal_users()
+        
+        # Get current count
+        count_query = "SELECT COUNT(*) as count FROM users WHERE role = 'normal' AND is_active = TRUE"
+        result = db.execute_query(count_query, fetch_one=True)
+        current_count = result['count'] if result else 0
+        
+        return jsonify({
+            'max_limit': limit,
+            'current_count': current_count,
+            'available': limit - current_count
+        }), 200
+    except Exception as e:
+        logger.error(f"Error getting max normal users: {e}")
+        return jsonify({'error': 'Failed to get setting'}), 500
+
+
+@app.route('/api/settings/max-normal-users', methods=['PUT'])
+@require_role('superuser')
+def update_max_normal_users_setting():
+    """Update maximum normal users limit"""
+    import system_settings
+    
+    data = request.json
+    new_limit = data.get('limit')
+    
+    if new_limit is None:
+        return jsonify({'error': 'limit is required'}), 400
+    
+    try:
+        new_limit = int(new_limit)
+        if new_limit < 1:
+            return jsonify({'error': 'Limit must be at least 1'}), 400
+        
+        # Check if new limit is less than current users
+        count_query = "SELECT COUNT(*) as count FROM users WHERE role = 'normal' AND is_active = TRUE"
+        result = db.execute_query(count_query, fetch_one=True)
+        current_count = result['count'] if result else 0
+        
+        if new_limit < current_count:
+            return jsonify({
+                'error': f'Cannot set limit below current user count ({current_count})'
+            }), 400
+        
+        system_settings.set_max_normal_users(new_limit)
+        
+        return jsonify({
+            'message': 'Limit updated successfully',
+            'max_limit': new_limit,
+            'current_count': current_count
+        }), 200
+        
+    except ValueError:
+        return jsonify({'error': 'Invalid limit value'}), 400
+    except Exception as e:
+        logger.error(f"Error updating max normal users: {e}")
+        return jsonify({'error': 'Failed to update setting'}), 500
+
+
+# ============================================================================
 # TAB MANAGEMENT ENDPOINTS (HTTP-based for Gmail console compatibility)
 # ============================================================================
 
