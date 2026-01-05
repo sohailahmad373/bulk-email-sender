@@ -48,6 +48,7 @@ class Config:
     # Security settings
     JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY')
     SESSION_SECRET_KEY = os.getenv('SESSION_SECRET_KEY')
+    SECRET_KEY = JWT_SECRET_KEY  # Flask compatibility
     
     # Validate required settings
     @classmethod

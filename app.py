@@ -1146,7 +1146,7 @@ def restart_campaign(campaign_id):
                 'code': 'FORBIDDEN'
             }), 403
         
-        # Create duplicate campaign
+        # Create duplicate campaign (automatically starts)
         new_campaign_id = campaign_manager.create_campaign(
             user_id=current_user['user_id'],
             name=f"{original_campaign['name']} (Restarted)",
@@ -1156,20 +1156,13 @@ def restart_campaign(campaign_id):
             is_html=original_campaign['is_html']
         )
         
-        # Start the new campaign
-        started_campaign = campaign_manager.start_campaign(new_campaign_id)
-        
-        if not started_campaign:
-            return jsonify({
-                'error': 'Campaign created but failed to start. No online tabs available.',
-                'campaign_id': new_campaign_id
-            }), 400
+        new_campaign = campaign_manager.get_campaign(new_campaign_id)
         
         return jsonify({
             'message': 'Campaign restarted successfully',
             'original_campaign_id': campaign_id,
             'new_campaign_id': new_campaign_id,
-            'campaign': started_campaign
+            'campaign': new_campaign
         }), 201
         
     except Exception as e:

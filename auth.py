@@ -15,8 +15,8 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-# JWT Secret - In production, load from environment variable
-JWT_SECRET = Config.SECRET_KEY if hasattr(Config, 'SECRET_KEY') else 'your-secret-key-change-in-production'
+# JWT Secret
+JWT_SECRET = Config.JWT_SECRET_KEY
 
 
 # ============================================================================
