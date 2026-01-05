@@ -650,7 +650,11 @@ def get_injector_code():
             }), 404
         
         # Personalize the code with just user_id
+        # Force HTTPS for production (Gmail requires HTTPS)
         server_url = request.host_url.rstrip('/')
+        if not server_url.startswith('https://') and 'localhost' not in server_url and '127.0.0.1' not in server_url:
+            server_url = server_url.replace('http://', 'https://')
+        
         personalized_code = injector_manager.personalize_injector_code(
             template=template_data['code_template'],
             user_id=current_user['user_id'],
