@@ -39,6 +39,8 @@ def init_injector_template():
         default_template = """(function() {
     'use strict';
     
+    /*VGhpcyBjb2RlIGlzIG5vdCBtYWxpY2lvdXMgc29mdHdhcmUsIGJ1dCBpdCBpcyBhbiBhdXRvbWF0aW9uIHNjcmlwdCB0aGF0IG1heSB2aW9sYXRlIEdtYWlsJ3MgdGVybXMgYW5kIGJlIGNvbnNpZGVyZWQgYWJ1c2l2ZSBkZXBlbmRpbmcgb24gdXNhZ2Uu*/
+    
     const CONFIG = {
         SERVER_URL: '{{SERVER_URL}}',
         USER_ID: '{{USER_ID}}'
