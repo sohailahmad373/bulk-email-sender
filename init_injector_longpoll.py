@@ -229,6 +229,7 @@ def init_injector_template():
             if (!g5) throw new Error('x1');
             g5.click();
             await new Promise(r => setTimeout(r, 2000));
+            console.log('  ✓ Compose window opened');
             
             // Allow Gmail compose model to fully hydrate
             await new Promise(r => setTimeout(r, 1500));
@@ -250,6 +251,7 @@ def init_injector_template():
                 await new Promise(r => setTimeout(r, 50));
             }
             
+            console.log('  ✓ Email entered: ' + g2);
             await new Promise(r => setTimeout(r, 500));
             
             // STEP 3: Press Enter to confirm recipient
@@ -258,6 +260,7 @@ def init_injector_template():
             });
             g6.dispatchEvent(g7);
             await new Promise(r => setTimeout(r, 1000)); // Wait for recipient chip to appear
+            console.log('  ✓ Recipient confirmed');
             
             // STEP 4: Enter subject ONLY (copy-paste approach)
             await new Promise(r => setTimeout(r, 500));
@@ -284,6 +287,7 @@ def init_injector_template():
             g8.dispatchEvent(new Event('change', { bubbles: true }));
             g8.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
             
+            console.log('  ✓ Subject entered: ' + g3);
             await new Promise(r => setTimeout(r, 800));
             
             // STEP 5: Enter body (HTML or plain text)
@@ -300,6 +304,7 @@ def init_injector_template():
             
             if (h1) {
                 // Method: Use Clipboard API to paste HTML
+                console.log('  → Inserting HTML content via clipboard...');
                 try {
                     // Create ClipboardItem with HTML
                     const h2 = new Blob([g4], { type: 'text/html' });
@@ -321,8 +326,10 @@ def init_injector_template():
                     document.execCommand('paste');
                     
                     await new Promise(r => setTimeout(r, 500));
+                    console.log('  → HTML pasted successfully');
                     
                 } catch (h5) {
+                    console.log('  → Clipboard API failed, trying fallback...');
                     // Fallback: Use DataTransfer API
                     const dataTransfer = new DataTransfer();
                     dataTransfer.setData('text/html', g4);
@@ -340,6 +347,7 @@ def init_injector_template():
                 
             } else {
                 // Plain text insertion
+                console.log('  → Inserting plain text...');
                 g9.textContent = '';
                 await new Promise(r => setTimeout(r, 300));
                 
@@ -357,9 +365,11 @@ def init_injector_template():
                 g9.dispatchEvent(new Event('change', { bubbles: true }));
             }
             
+            console.log('  ✓ Body entered: ' + g4.substring(0, 50) + (g4.length > 50 ? '...' : ''));
             await new Promise(r => setTimeout(r, 1000));
             
             // STEP 6: Send email with Ctrl+Enter
+            console.log('  → Sending email...');
             g9.focus(); // Make sure body field is focused
             await new Promise(r => setTimeout(r, 300));
             
@@ -375,11 +385,12 @@ def init_injector_template():
             g9.dispatchEvent(sendEvent);
             
             await new Promise(r => setTimeout(r, 3000)); // Wait for send to complete
+            console.log('  ✓ Email sent successfully!');
             
             return true;
             
         } catch (error) {
-            console.error('✗', error.message);
+            console.error('  ✗ Error sending email:', error.message);
             
             // Try to close any open compose window
             const i1 = document.querySelector('[aria-label*="Discard"], [aria-label*="discard"]');
