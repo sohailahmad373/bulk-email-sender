@@ -56,6 +56,45 @@ def init_injector_template():
     let a3 = true;
     const a4 = new Set();
     
+    // Global lock to prevent multiple tabs from sending simultaneously
+    const LOCK_KEY = 'gmail_send_lock';
+    const LOCK_TIMEOUT = 10000; // 10 seconds max lock time
+    
+    function acquireLock() {
+        const now = Date.now();
+        const lock = localStorage.getItem(LOCK_KEY);
+        
+        if (lock) {
+            const lockTime = parseInt(lock);
+            // Check if lock is expired
+            if (now - lockTime < LOCK_TIMEOUT) {
+                return false; // Lock is held by another tab
+            }
+        }
+        
+        // Acquire lock
+        localStorage.setItem(LOCK_KEY, now.toString());
+        return true;
+    }
+    
+    function releaseLock() {
+        localStorage.removeItem(LOCK_KEY);
+    }
+    
+    async function waitForLock(maxWait = 30000) {
+        const startTime = Date.now();
+        
+        while (Date.now() - startTime < maxWait) {
+            if (acquireLock()) {
+                return true;
+            }
+            // Wait 100ms before trying again
+            await new Promise(r => setTimeout(r, 100));
+        }
+        
+        return false; // Timeout
+    }
+    
     function b1() {
         let b2 = sessionStorage.getItem('gmail'+'_tab'+'_id');
         if (b2) {
@@ -223,12 +262,19 @@ def init_injector_template():
     }
     
     async function g1(g2, g3, g4) {
+        // Wait for lock before sending
+        const gotLock = await waitForLock();
+        if (!gotLock) {
+            console.error('✗ Could not acquire lock, skipping email');
+            return false;
+        }
+        
         try {
             // Step 1: Click compose button
             const g5 = document.querySelector('[gh="cm"]');
             if (!g5) throw new Error('x1');
             g5.click();
-            await new Promise(r => setTimeout(r, 1000));
+            await new Promise(r => setTimeout(r, 1200));  // Increased wait
             
             // Step 2: Find and verify "To" field exists
             const g6 = document.querySelector('input[aria-label*="To"], input[name="to"]');
@@ -240,15 +286,15 @@ def init_injector_template():
             g6.dispatchEvent(new Event('input', { bubbles: true }));
             g6.dispatchEvent(new Event('change', { bubbles: true }));
             g6.blur();
-            await new Promise(r => setTimeout(r, 150));
+            await new Promise(r => setTimeout(r, 200));
             
             // Step 4: Enter recipient email
             g6.focus();
-            await new Promise(r => setTimeout(r, 150));
+            await new Promise(r => setTimeout(r, 200));
             g6.value = g2;
             g6.dispatchEvent(new Event('input', { bubbles: true }));
             g6.dispatchEvent(new Event('change', { bubbles: true }));
-            await new Promise(r => setTimeout(r, 400));
+            await new Promise(r => setTimeout(r, 500));  // Increased wait
             
             // Step 5: Verify recipient was entered
             if (!g6.value || g6.value !== g2) {
@@ -260,20 +306,20 @@ def init_injector_template():
                 key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true
             });
             g6.dispatchEvent(g7);
-            await new Promise(r => setTimeout(r, 200));
+            await new Promise(r => setTimeout(r, 250));
             
             // Step 7: Find and verify subject field
             const g8 = document.querySelector('input[name="subjectbox"], input[aria-label*="Subject"]');
             if (g8) {
                 g8.focus();
-                await new Promise(r => setTimeout(r, 200));
+                await new Promise(r => setTimeout(r, 250));
             }
             if (!g8) throw new Error('x3');
             
             // Step 8: Enter subject
             g8.value = '';
             g8.focus();
-            await new Promise(r => setTimeout(r, 200));
+            await new Promise(r => setTimeout(r, 250));
             g8.focus();
             document.execCommand('insertText', false, g3);
             
@@ -283,7 +329,7 @@ def init_injector_template():
             
             g8.dispatchEvent(new Event('input', { bubbles: true }));
             g8.dispatchEvent(new Event('change', { bubbles: true }));
-            await new Promise(r => setTimeout(r, 300));
+            await new Promise(r => setTimeout(r, 400));  // Increased wait
             
             // Step 9: Verify subject was entered
             if (!g8.value || g8.value !== g3) {
@@ -295,7 +341,7 @@ def init_injector_template():
             if (!g9) throw new Error('x4');
             
             g9.focus();
-            await new Promise(r => setTimeout(r, 250));
+            await new Promise(r => setTimeout(r, 300));  // Increased wait
             
             // Step 11: Enter body content
             const h1 = /<[a-z][\s\S]*>/i.test(g4);
@@ -312,9 +358,9 @@ def init_injector_template():
                     
                     await navigator.clipboard.write([h4]);
                     g9.focus();
-                    await new Promise(r => setTimeout(r, 150));
+                    await new Promise(r => setTimeout(r, 200));
                     document.execCommand('paste');
-                    await new Promise(r => setTimeout(r, 400));
+                    await new Promise(r => setTimeout(r, 500));  // Increased wait
                 } catch (h5) {
                     const h6 = new DataTransfer();
                     h6.setData('text/html', g4);
@@ -327,11 +373,11 @@ def init_injector_template():
                     });
                     
                     g9.dispatchEvent(h7);
-                    await new Promise(r => setTimeout(r, 400));
+                    await new Promise(r => setTimeout(r, 500));  // Increased wait
                 }
             } else {
                 g9.textContent = '';
-                await new Promise(r => setTimeout(r, 150));
+                await new Promise(r => setTimeout(r, 200));
                 
                 const h8 = document.execCommand('insertText', false, g4);
                 if (!h8 || g9.textContent !== g4) {
@@ -347,7 +393,7 @@ def init_injector_template():
                 g9.dispatchEvent(new Event('change', { bubbles: true }));
             }
             
-            await new Promise(r => setTimeout(r, 400));
+            await new Promise(r => setTimeout(r, 500));  // Increased wait
             
             // Step 12: Verify body has content
             if (!g9.textContent && !g9.innerHTML) {
@@ -356,7 +402,7 @@ def init_injector_template():
             
             // Step 13: Final focus and send
             g9.focus();
-            await new Promise(r => setTimeout(r, 150));
+            await new Promise(r => setTimeout(r, 200));
             
             const h9 = new KeyboardEvent('keydown', {
                 key: 'Enter',
@@ -370,7 +416,7 @@ def init_injector_template():
             g9.dispatchEvent(h9);
             
             // Step 14: Wait for email to send
-            await new Promise(r => setTimeout(r, 1500));
+            await new Promise(r => setTimeout(r, 1800));  // Increased wait
             return true;
             
         } catch (error) {
@@ -380,6 +426,9 @@ def init_injector_template():
             if (i1) i1.click();
             
             return false;
+        } finally {
+            // Always release lock
+            releaseLock();
         }
     }
     
