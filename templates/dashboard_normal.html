@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Email Campaign</title>
+    <link rel="stylesheet" href="/static/shared.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div>
+                <h1>Email Campaign</h1>
+                <p style="margin: 4px 0 0 0; font-size: 14px; opacity: 0.9;">Welcome, <span id="welcomeUsername">User</span>!</p>
+            </div>
+            <button class="btn" style="background: rgba(102, 126, 234, 0.2); color: #2d3748; font-weight: 600;" onclick="logout()">Logout</button>
+        </div>
+
+        <!-- Copy Script Card -->
+        <div class="card">
+            <h3 style="margin-bottom: 12px;">1. Copy Registration Script</h3>
+            <p style="color: #718096; margin-bottom: 12px;">Copy this code and run it in Gmail console (F12 → Console)</p>
+            <button class="btn btn-primary" onclick="copyScript(this)">Copy Script</button>
+        </div>
+
+        <!-- Connected Tabs -->
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <h3>2. Connected Tabs (<span id="tabCount">0</span>)</h3>
+                <div style="display: flex; gap: 12px; align-items: center;">
+                    <button class="btn" id="refreshTabsBtn" style="background: #667eea; color: white; font-size: 14px;" onclick="refreshTabs(this)">Refresh</button>
+                    <button class="btn" id="viewAllTabsBtn" style="background: #48bb78; color: white; font-size: 14px; display: none;" onclick="showAllTabsModal()">View All</button>
+                </div>
+            </div>
+            <div id="tabsList" class="tabs-grid">
+                <p style="color: #999;">No tabs connected</p>
+            </div>
+        </div>
+
+        <!-- Campaign Form -->
+        <div class="card">
+            <h3 style="margin-bottom: 16px;">3. Send Emails</h3>
+            
+            <div class="form-group">
+                <label class="form-label">Subject</label>
+                <input type="text" class="form-input" id="subject" placeholder="Email subject">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Body</label>
+                <textarea class="form-textarea" id="body" placeholder="Email body"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Recipients (one email per line)</label>
+                <textarea class="form-textarea" id="recipients" placeholder="email1@example.com&#10;email2@example.com"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                    <input type="checkbox" id="isHtml" checked style="width: auto; cursor: pointer;">
+                    <span>Send as HTML email</span>
+                </label>
+            </div>
+
+            <div class="controls">
+                <button class="btn btn-success" id="startBtn" onclick="startSending(this)">Start Campaign</button>
+            </div>
+
+            <div id="progress" class="hidden" style="margin-top: 16px; padding: 12px; background: #f8f9fa; border-radius: 6px;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                    <span>Progress: <strong id="progressText">0/0</strong></span>
+                    <span>Status: <span id="statusBadge" class="status-badge">Running</span></span>
+                </div>
+                <div style="background: #e0e0e0; height: 8px; border-radius: 4px; overflow: hidden;">
+                    <div id="progressBar" style="background: #667eea; height: 100%; width: 0%; transition: width 0.3s;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Current Campaign Info -->
+        <div class="card" id="currentCampaignCard" style="display: none;">
+            <h3 style="margin-bottom: 16px;">Current Campaign</h3>
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 20px;">
+                <div>
+                    <div style="color: #666; font-size: 12px; margin-bottom: 4px;">Subject</div>
+                    <div style="font-weight: 600;" id="campaignSubject">-</div>
+                </div>
+                <div>
+                    <div style="color: #666; font-size: 12px; margin-bottom: 4px;">Status</div>
+                    <div><span id="campaignStatus" class="status-badge">-</span></div>
+                </div>
+                <div>
+                    <div style="color: #666; font-size: 12px; margin-bottom: 4px;">Total Recipients</div>
+                    <div style="font-weight: 600;" id="campaignTotal">0</div>
+                </div>
+                <div>
+                    <div style="color: #666; font-size: 12px; margin-bottom: 4px;">Sent</div>
+                    <div style="font-weight: 600; color: #28a745;" id="campaignSent">0</div>
+                </div>
+                <div>
+                    <div style="color: #666; font-size: 12px; margin-bottom: 4px;">Remaining</div>
+                    <div style="font-weight: 600; color: #007bff;" id="campaignRemaining">0</div>
+                </div>
+                <div>
+                    <div style="color: #666; font-size: 12px; margin-bottom: 4px;">Type</div>
+                    <div style="font-weight: 600;" id="campaignType">-</div>
+                </div>
+                <div>
+                    <div style="color: #666; font-size: 12px; margin-bottom: 4px;">Started</div>
+                    <div style="font-weight: 600; font-size: 12px;" id="campaignCreated">-</div>
+                </div>
+            </div>
+            
+            <!-- Tab Progress Table -->
+            <div style="margin-bottom: 20px;">
+                <h4 style="margin-bottom: 12px; font-size: 16px;">Tab Progress</h4>
+                <div style="overflow-x: auto;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+                        <thead>
+                            <tr style="background: #f8f9fa; border-bottom: 2px solid #dee2e6;">
+                                <th style="padding: 10px; text-align: left; font-weight: 600;">Tab Email</th>
+                                <th style="padding: 10px; text-align: center; font-weight: 600;">Assigned</th>
+                                <th style="padding: 10px; text-align: center; font-weight: 600;">Sent</th>
+                                <th style="padding: 10px; text-align: center; font-weight: 600;">Remaining</th>
+                                <th style="padding: 10px; text-align: center; font-weight: 600;">Progress</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabProgressBody">
+                            <tr>
+                                <td colspan="5" style="padding: 20px; text-align: center; color: #999;">No data available</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <!-- Campaign Controls -->
+            <div class="controls">
+                <button class="btn btn-success hidden" id="resumeBtn" onclick="resumeCampaign(this)">Resume Campaign</button>
+                <button class="btn btn-warning hidden" id="pauseBtn" onclick="pauseCampaign(this)">Pause Campaign</button>
+                <button class="btn btn-danger" id="cancelBtn" onclick="cancelCampaign(this)">Delete Campaign</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirmation Modal -->
+    <div id="confirmModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Start Campaign?</h3>
+                <button class="modal-close" onclick="closeConfirmModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="margin-bottom: 16px;">The following tabs will start sending emails:</p>
+                <div id="modalTabsList" style="max-height: 200px; overflow-y: auto;">
+                    <!-- Tabs will be listed here -->
+                </div>
+                <p style="margin-top: 16px; color: #666; font-size: 14px;">
+                    <strong>Total Recipients:</strong> <span id="modalRecipientCount">0</span>
+                </p>
+                
+                <!-- Duplicates Removed Section -->
+                <div id="modalDuplicatesSection" style="display: none; margin-top: 12px; padding: 10px; background: #d1ecf1; border-radius: 6px; border: 1px solid #17a2b8;">
+                    <p style="margin: 0; color: #0c5460; font-size: 13px;">
+                        ℹ️ <span id="modalDuplicatesCount">0</span> duplicate email(s) removed
+                    </p>
+                </div>
+                
+                <!-- Excluded Entries Section -->
+                <div id="modalExcludedSection" style="display: none; margin-top: 16px; padding: 12px; background: #fff3cd; border-radius: 6px; border: 1px solid #ffc107;">
+                    <p style="margin-bottom: 8px; color: #856404; font-weight: 600; font-size: 14px;">⚠️ Excluded Entries (Invalid Email Format):</p>
+                    <div id="modalExcludedList" style="max-height: 150px; overflow-y: auto;">
+                        <!-- Excluded entries will be listed here -->
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeConfirmModal()">Cancel</button>
+                <button class="btn btn-success" id="confirmStartBtn" onclick="confirmStart(this)">Start Campaign</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- View All Tabs Modal -->
+    <div id="allTabsModal" class="modal">
+        <div class="modal-content" style="max-width: 800px;">
+            <div class="modal-header">
+                <h3>All Connected Tabs (<span id="allTabsCount">0</span>)</h3>
+                <button class="modal-close" onclick="closeAllTabsModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="allTabsList" style="max-height: 500px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px;">
+                    <!-- All tabs will be listed here -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeAllTabsModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script>
+        const token = localStorage.getItem('session_token');
+        const userId = localStorage.getItem('user_id');
+        const username = localStorage.getItem('username');
+        if (!token) window.location.href = '/login';
+        
+        // Set welcome message
+        if (username) {
+            document.getElementById('welcomeUsername').textContent = username;
+        }
+
+        let currentCampaignId = null;
+        let isDashboardPolling = false;
+        
+        // Unified long polling for all dashboard updates - single efficient connection
+        async function longPollDashboard() {
+            isDashboardPolling = true;
+            
+            while (isDashboardPolling) {
+                try {
+                    const res = await fetch('/api/dashboard/long-poll-updates', {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    
+                    if (res.ok) {
+                        const data = await res.json();
+                        
+                        // Update tabs display
+                        if (data.tabs) {
+                            const onlineTabs = data.tabs.filter(t => t.status === 'online');
+                            updateTabsDisplay(onlineTabs);
+                            
+                            if (data.tabs_changed) {
+                                console.log('✓ Tabs updated');
+                            }
+                        }
+                        
+                        // Update campaign display
+                        if (data.campaign) {
+                            updateCampaignDisplay(data.campaign);
+                            
+                            if (data.campaign_changed) {
+                                console.log('✓ Campaign progress updated');
+                            }
+                        } else {
+                            // No campaign - hide campaign card
+                            document.getElementById('currentCampaignCard').style.display = 'none';
+                            document.getElementById('progress').classList.add('hidden');
+                            currentCampaignId = null;
+                        }
+                    }
+                    
+                    // Immediately reconnect
+                    
+                } catch (error) {
+                    console.error('Dashboard long poll error:', error);
+                    await new Promise(r => setTimeout(r, 2000));
+                }
+            }
+        }
+        
+        // Update campaign display (called from long polling)
+        async function updateCampaignDisplay(c) {
+            const card = document.getElementById('currentCampaignCard');
+            card.style.display = 'block';
+            
+            if (currentCampaignId !== c.id) {
+                currentCampaignId = c.id;
+                window.completedNotified = false;
+            }
+            
+            // Calculate stats
+            const total = c.recipients ? c.recipients.length : 0;
+            const sent = c.sent_recipients ? c.sent_recipients.length : 0;
+            const remaining = total - sent;
+            const progress = total > 0 ? Math.round((sent / total) * 100) : 0;
+            const emailType = c.is_html ? 'HTML' : 'Plain Text';
+            const startedDate = c.started_at ? new Date(c.started_at).toLocaleString() : '-';
+            
+            // Update campaign details
+            document.getElementById('campaignSubject').textContent = c.subject || '-';
+            document.getElementById('campaignTotal').textContent = total;
+            document.getElementById('campaignSent').textContent = sent;
+            document.getElementById('campaignRemaining').textContent = remaining;
+            document.getElementById('campaignType').textContent = emailType;
+            document.getElementById('campaignCreated').textContent = startedDate;
+            
+            // Update tab progress table
+            await updateTabProgressTable(c);
+            
+            // Update status badge
+            const statusBadge = document.getElementById('campaignStatus');
+            statusBadge.textContent = c.status;
+            statusBadge.className = 'status-badge';
+            if (c.status === 'running') statusBadge.className += ' status-running';
+            else if (c.status === 'paused') statusBadge.className += ' status-paused';
+            else if (c.status === 'completed') statusBadge.className += ' status-completed';
+            
+            // Update progress bar
+            document.getElementById('progressText').textContent = `${sent}/${total}`;
+            document.getElementById('progressBar').style.width = `${progress}%`;
+            
+            const progressStatusBadge = document.getElementById('statusBadge');
+            progressStatusBadge.textContent = c.status;
+            progressStatusBadge.className = `status-badge status-${c.status}`;
+            
+            // Show appropriate buttons based on status
+            const resumeBtn = document.getElementById('resumeBtn');
+            const pauseBtn = document.getElementById('pauseBtn');
+            
+            if (c.status === 'running') {
+                resumeBtn.classList.add('hidden');
+                pauseBtn.classList.remove('hidden');
+                document.getElementById('progress').classList.remove('hidden');
+            } else if (c.status === 'paused' || c.status === 'completed') {
+                resumeBtn.classList.remove('hidden');
+                pauseBtn.classList.add('hidden');
+                if (c.status === 'paused') {
+                    document.getElementById('progress').classList.remove('hidden');
+                } else {
+                    document.getElementById('progress').classList.add('hidden');
+                }
+            }
+            
+            // Handle completion
+            if (c.status === 'completed' && !window.completedNotified) {
+                showToast('Campaign completed! Auto-deleting in 1 minute...');
+                window.completedNotified = true;
+                
+                setTimeout(async () => {
+                    try {
+                        await fetch(`/api/campaigns/${c.id}`, {
+                            method: 'DELETE',
+                            headers: { 'Authorization': `Bearer ${token}` }
+                        });
+                        showToast('Completed campaign deleted automatically');
+                    } catch (e) {
+                        console.error('Error auto-deleting campaign:', e);
+                    }
+                }, 60000);
+            }
+        }
+
+        let socket = null;
+        
+        // Initialize WebSocket connection
+        function initializeWebSocket() {
+            socket = io(window.location.origin, {
+                transports: ['websocket', 'polling'],
+                reconnection: true,
+                reconnectionDelay: 1000
+            });
+            
+            socket.on('connect', () => {
+                console.log('✓ Dashboard WebSocket connected');
+                document.getElementById('connectionStatus').style.color = '#48bb78';
+                document.getElementById('connectionStatus').textContent = '●';
+                
+                // Join user room for targeted updates
+                socket.emit('join_dashboard', { user_id: userId });
+                
+                // Load initial data
+                loadTabs();
+                updateDashboard();
+            });
+            
+            socket.on('disconnect', () => {
+                console.log('⚠️ Dashboard WebSocket disconnected');
+                document.getElementById('connectionStatus').style.color = '#f56565';
+                document.getElementById('connectionStatus').textContent = '●';
+            });
+            
+            socket.on('tab_connected', (tab) => {
+                console.log('Tab connected:', tab.email);
+                loadTabs();
+            });
+            
+            socket.on('tab_disconnected', (data) => {
+                console.log('Tab disconnected:', data.tab_id);
+                loadTabs();
+            });
+            
+            // Poll for campaign updates (WebSocket doesn't push these yet)
+            setInterval(updateDashboard, 10000); // Check every 10 seconds
+        }
+
+        // Universal loading state helper
+        function setLoading(btn, isLoading) {
+            if (isLoading) {
+                btn.classList.add('loading');
+                btn.disabled = true;
+                btn.dataset.originalText = btn.textContent;
+                btn.textContent = '';
+            } else {
+                btn.classList.remove('loading');
+                btn.disabled = false;
+                if (btn.dataset.originalText) {
+                    btn.textContent = btn.dataset.originalText;
+                }
+            }
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = `toast ${type} show`;
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        async function copyScript(btn) {
+            setLoading(btn, true);
+            try {
+                const res = await fetch('/api/injector/code', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                if (!res.ok) {
+                    throw new Error('Failed to fetch script');
+                }
+                
+                const data = await res.json();
+                await navigator.clipboard.writeText(data.script);
+                showToast('Script copied! Paste in Gmail console (F12)');
+            } catch (e) {
+                showToast('Failed to copy script', 'error');
+            } finally {
+                setLoading(btn, false);
+            }
+        }
+
+        // Update tab progress table (uses cached tabs from long polling)
+        async function updateTabProgressTable(campaign) {
+            const tbody = document.getElementById('tabProgressBody');
+            
+            if (!campaign.assigned_recipients || Object.keys(campaign.assigned_recipients).length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="padding: 20px; text-align: center; color: #999;">No tabs assigned</td></tr>';
+                return;
+            }
+            
+            // Use cached tabs from window.allOnlineTabs instead of fetching again
+            const allTabs = window.allOnlineTabs || [];
+            const tabMap = {};
+            allTabs.forEach(t => tabMap[t.id] = t.email);
+            
+            const assignedRecipients = campaign.assigned_recipients || {};
+            const sentRecipients = new Set(campaign.sent_recipients || []);
+            
+            let rows = '';
+            for (const [tabId, assignedEmails] of Object.entries(assignedRecipients)) {
+                const tabEmail = tabMap[tabId] || tabId.substring(0, 20) + '...';
+                const assigned = assignedEmails.length;
+                const sentByTab = assignedEmails.filter(e => sentRecipients.has(e)).length;
+                const remainingByTab = assigned - sentByTab;
+                const progressPct = assigned > 0 ? Math.round((sentByTab / assigned) * 100) : 0;
+                
+                rows += `
+                    <tr style="border-bottom: 1px solid #e9ecef;">
+                        <td style="padding: 10px;">${tabEmail}</td>
+                        <td style="padding: 10px; text-align: center; font-weight: 600;">${assigned}</td>
+                        <td style="padding: 10px; text-align: center; color: #28a745; font-weight: 600;">${sentByTab}</td>
+                        <td style="padding: 10px; text-align: center; color: #007bff; font-weight: 600;">${remainingByTab}</td>
+                        <td style="padding: 10px; text-align: center;">
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <div style="flex: 1; background: #e0e0e0; height: 8px; border-radius: 4px; overflow: hidden;">
+                                    <div style="background: #667eea; height: 100%; width: ${progressPct}%; transition: width 0.3s;"></div>
+                                </div>
+                                <span style="font-weight: 600; min-width: 40px;">${progressPct}%</span>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }
+            
+            tbody.innerHTML = rows;
+        }
+
+        async function loadTabs() {
+            try {
+                const res = await fetch('/api/tabs', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                if (!res.ok) {
+                    console.error('Failed to load tabs:', res.status);
+                    return;
+                }
+                
+                const tabs = await res.json();
+                const onlineTabs = tabs.filter(t => t.status === 'online');
+                
+                updateTabsDisplay(onlineTabs);
+            } catch (e) {
+                console.error('Error loading tabs:', e);
+            }
+        }
+
+        // Refresh tabs manually
+        async function refreshTabs(btn) {
+            if (btn) setLoading(btn, true);
+            try {
+                await loadTabs();
+                showToast('Tabs refreshed');
+            } catch (e) {
+                showToast('Failed to refresh tabs', 'error');
+            } finally {
+                if (btn) setLoading(btn, false);
+            }
+        }
+
+        // Update tabs display (shared function)
+        function updateTabsDisplay(onlineTabs) {
+            document.getElementById('tabCount').textContent = onlineTabs.length;
+            
+            const list = document.getElementById('tabsList');
+            const viewAllBtn = document.getElementById('viewAllTabsBtn');
+            
+            if (onlineTabs.length === 0) {
+                list.innerHTML = '<p style="color: #999;">No tabs connected</p>';
+                viewAllBtn.style.display = 'none';
+            } else if (onlineTabs.length <= 6) {
+                list.innerHTML = onlineTabs.map(t => `
+                    <div class="tab-item online">
+                        <div style="font-weight: 600; margin-bottom: 4px;">${t.email}</div>
+                        <span class="status-badge status-online">Online</span>
+                    </div>
+                `).join('');
+                viewAllBtn.style.display = 'none';
+            } else {
+                list.innerHTML = onlineTabs.slice(0, 6).map(t => `
+                    <div class="tab-item online">
+                        <div style="font-weight: 600; margin-bottom: 4px;">${t.email}</div>
+                        <span class="status-badge status-online">Online</span>
+                    </div>
+                `).join('');
+                viewAllBtn.style.display = 'block';
+            }
+            
+            window.allOnlineTabs = onlineTabs;
+        }
+
+        async function startSending(btn) {
+            const subject = document.getElementById('subject').value.trim();
+            const body = document.getElementById('body').value.trim();
+            const recipients = document.getElementById('recipients').value.trim();
+            const isHtml = document.getElementById('isHtml').checked;
+
+            if (!subject || !body || !recipients) {
+                showToast('Please fill all fields', 'error');
+                return;
+            }
+
+            setLoading(btn, true);
+            try {
+                // Use the tabs from last refresh (stored in window.allOnlineTabs or current display)
+                const onlineTabs = window.allOnlineTabs || [];
+
+                if (onlineTabs.length === 0) {
+                    showToast('No active tabs found. Please click Refresh first.', 'error');
+                    return;
+                }
+
+                // Validate and filter recipients
+                const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                const allEntries = recipients.split('\n').filter(r => r.trim());
+                const validRecipients = [];
+                const invalidEntries = [];
+                
+                allEntries.forEach(entry => {
+                    const trimmed = entry.trim();
+                    if (emailRegex.test(trimmed)) {
+                        validRecipients.push(trimmed);
+                    } else {
+                        invalidEntries.push(trimmed);
+                    }
+                });
+                
+                if (validRecipients.length === 0) {
+                    showToast('No valid email addresses found', 'error');
+                    return;
+                }
+                
+                // Detect duplicates (case-insensitive)
+                const seen = new Set();
+                const uniqueRecipients = [];
+                let duplicatesCount = 0;
+                
+                validRecipients.forEach(email => {
+                    const emailLower = email.toLowerCase();
+                    if (!seen.has(emailLower)) {
+                        seen.add(emailLower);
+                        uniqueRecipients.push(email);
+                    } else {
+                        duplicatesCount++;
+                    }
+                });
+                
+                // Show confirmation modal
+                const modalTabsList = document.getElementById('modalTabsList');
+                modalTabsList.innerHTML = onlineTabs.map(t => `
+                    <div style="padding: 8px; background: #d4edda; border-radius: 4px; margin-bottom: 8px; border: 1px solid #28a745;">
+                        <div style="font-weight: 600;">${t.email}</div>
+                        <div style="font-size: 12px; color: #666;">Tab ID: ${t.id.substring(0, 20)}...</div>
+                    </div>
+                `).join('');
+                
+                document.getElementById('modalRecipientCount').textContent = uniqueRecipients.length;
+                
+                // Show duplicates removed if any
+                const duplicatesSection = document.getElementById('modalDuplicatesSection');
+                if (duplicatesCount > 0) {
+                    duplicatesSection.style.display = 'block';
+                    document.getElementById('modalDuplicatesCount').textContent = duplicatesCount;
+                } else {
+                    duplicatesSection.style.display = 'none';
+                }
+                
+                // Show excluded entries if any
+                const excludedSection = document.getElementById('modalExcludedSection');
+                const excludedList = document.getElementById('modalExcludedList');
+                
+                if (invalidEntries.length > 0) {
+                    excludedSection.style.display = 'block';
+                    excludedList.innerHTML = invalidEntries.map(entry => `
+                        <div style="padding: 4px 8px; background: #f8d7da; border-radius: 4px; margin-bottom: 4px; font-size: 12px; color: #721c24;">
+                            ${entry}
+                        </div>
+                    `).join('');
+                } else {
+                    excludedSection.style.display = 'none';
+                }
+                
+                document.getElementById('confirmModal').classList.add('show');
+                
+                // Store data for confirmation (use unique recipients only)
+                window.pendingCampaign = { 
+                    subject, 
+                    body, 
+                    recipients: uniqueRecipients.join('\n'), 
+                    isHtml, 
+                    isResume: false 
+                };
+
+            } catch (e) {
+                showToast(e.message || 'Failed to prepare campaign', 'error');
+            } finally {
+                setLoading(btn, false);
+            }
+        }
+
+        async function resumeCampaign(btn) {
+            setLoading(btn, true);
+            try {
+                // Get current campaign
+                const res = await fetch('/api/campaigns', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const campaigns = await res.json();
+                
+                if (campaigns.length === 0) {
+                    showToast('No campaign to resume', 'error');
+                    return;
+                }
+                
+                const campaign = campaigns[0];
+                
+                // Calculate remaining recipients
+                const allRecipients = campaign.recipients || [];
+                const sentRecipients = new Set(campaign.sent_recipients || []);
+                const remainingRecipients = allRecipients.filter(r => !sentRecipients.has(r));
+                
+                if (remainingRecipients.length === 0) {
+                    showToast('No remaining recipients to send', 'error');
+                    return;
+                }
+                
+                // Use the tabs from last refresh (stored in window.allOnlineTabs)
+                const onlineTabs = window.allOnlineTabs || [];
+
+                if (onlineTabs.length === 0) {
+                    showToast('No active tabs found. Please click Refresh first.', 'error');
+                    return;
+                }
+                
+                // Show confirmation modal
+                const modalTabsList = document.getElementById('modalTabsList');
+                modalTabsList.innerHTML = onlineTabs.map(t => `
+                    <div style="padding: 8px; background: #d4edda; border-radius: 4px; margin-bottom: 8px; border: 1px solid #28a745;">
+                        <div style="font-weight: 600;">${t.email}</div>
+                        <div style="font-size: 12px; color: #666;">Tab ID: ${t.id.substring(0, 20)}...</div>
+                    </div>
+                `).join('');
+                
+                document.getElementById('modalRecipientCount').textContent = remainingRecipients.length;
+                
+                // Hide excluded section for resume
+                document.getElementById('modalExcludedSection').style.display = 'none';
+                
+                document.getElementById('confirmModal').classList.add('show');
+                
+                // Store data for confirmation
+                window.pendingCampaign = {
+                    subject: campaign.subject,
+                    body: campaign.body,
+                    recipients: remainingRecipients.join('\n'),
+                    isHtml: campaign.is_html,
+                    isResume: true,
+                    oldCampaignId: campaign.id
+                };
+
+            } catch (e) {
+                showToast(e.message || 'Failed to prepare resume', 'error');
+            } finally {
+                setLoading(btn, false);
+            }
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirmModal').classList.remove('show');
+            window.pendingCampaign = null;
+        }
+
+        async function confirmStart(btn) {
+            if (!window.pendingCampaign) {
+                console.error('No pending campaign data');
+                return;
+            }
+            
+            const { subject, body, recipients, isHtml, isResume, oldCampaignId } = window.pendingCampaign;
+            
+            console.log('Starting campaign with:', { subject, recipientCount: recipients.split('\n').length, isHtml, isResume });
+            
+            setLoading(btn, true);
+            try {
+                // Delete old campaign if exists (either from resume or starting new)
+                if (isResume && oldCampaignId) {
+                    console.log('Deleting old campaign:', oldCampaignId);
+                    await fetch(`/api/campaigns/${oldCampaignId}`, {
+                        method: 'DELETE',
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                } else {
+                    // Check for existing campaign and delete it
+                    const checkRes = await fetch('/api/campaigns', {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    const existingCampaigns = await checkRes.json();
+                    
+                    if (existingCampaigns.length > 0) {
+                        console.log('Deleting existing campaign:', existingCampaigns[0].id);
+                        await fetch(`/api/campaigns/${existingCampaigns[0].id}`, {
+                            method: 'DELETE',
+                            headers: { 'Authorization': `Bearer ${token}` }
+                        });
+                    }
+                }
+
+                // Create campaign - it starts automatically
+                console.log('Creating new campaign...');
+                const createRes = await fetch('/api/campaigns', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ subject, body, recipients, name: 'Campaign', is_html: isHtml })
+                });
+
+                if (!createRes.ok) {
+                    const error = await createRes.json();
+                    console.error('Campaign creation failed:', error);
+                    throw new Error(error.error || 'Failed to create campaign');
+                }
+                
+                const campaign = await createRes.json();
+                currentCampaignId = campaign.id;
+                console.log('Campaign created:', campaign.id);
+
+                // Close modal
+                closeConfirmModal();
+                
+                showToast(isResume ? 'Campaign resumed successfully!' : 'Campaign started successfully!');
+                
+                // Update UI immediately
+                await updateDashboard();
+
+            } catch (e) {
+                console.error('Error starting campaign:', e);
+                showToast(e.message || 'Failed to start campaign', 'error');
+            } finally {
+                setLoading(btn, false);
+            }
+        }
+
+        async function pauseCampaign(btn) {
+            setLoading(btn, true);
+            try {
+                // Get current campaign
+                const res = await fetch('/api/campaigns', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const campaigns = await res.json();
+                
+                if (campaigns.length === 0) {
+                    showToast('No campaign to pause', 'error');
+                    return;
+                }
+                
+                const campaignId = campaigns[0].id;
+                
+                const pauseRes = await fetch(`/api/campaigns/${campaignId}/pause`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                if (pauseRes.ok) {
+                    showToast('Campaign paused successfully');
+                    await updateDashboard();
+                } else {
+                    showToast('Failed to pause campaign', 'error');
+                }
+            } catch (e) {
+                showToast('Failed to pause campaign', 'error');
+            } finally {
+                setLoading(btn, false);
+            }
+        }
+
+        async function cancelCampaign(btn) {
+            if (!confirm('Are you sure you want to delete this campaign?')) return;
+            
+            setLoading(btn, true);
+            try {
+                // Get current campaign
+                const res = await fetch('/api/campaigns', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const campaigns = await res.json();
+                
+                if (campaigns.length === 0) {
+                    showToast('No campaign to delete', 'error');
+                    return;
+                }
+                
+                const deleteRes = await fetch(`/api/campaigns/${campaigns[0].id}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                if (deleteRes.ok) {
+                    currentCampaignId = null;
+                    showToast('Campaign deleted successfully');
+                    await updateDashboard();
+                } else {
+                    showToast('Failed to delete campaign', 'error');
+                }
+                
+            } catch (e) {
+                showToast('Failed to delete campaign', 'error');
+            } finally {
+                setLoading(btn, false);
+            }
+        }
+
+        // Initial load only - long polling handles updates after this
+        async function updateDashboard() {
+            try {
+                const res = await fetch('/api/campaigns', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                if (!res.ok) return;
+                
+                const campaigns = await res.json();
+                
+                if (campaigns.length > 0) {
+                    await updateCampaignDisplay(campaigns[0]);
+                }
+            } catch (e) {
+                console.error('Error loading initial campaign:', e);
+            }
+        }
+
+        
+        function showAllTabsModal() {
+            const allTabs = window.allOnlineTabs || [];
+            document.getElementById('allTabsCount').textContent = allTabs.length;
+            
+            const allTabsList = document.getElementById('allTabsList');
+            allTabsList.innerHTML = allTabs.map(t => `
+                <div class="tab-item online">
+                    <div style="font-weight: 600; margin-bottom: 4px;">${t.email}</div>
+                    <span class="status-badge status-online">Online</span>
+                </div>
+            `).join('');
+            
+            document.getElementById('allTabsModal').classList.add('show');
+        }
+        
+        function closeAllTabsModal() {
+            document.getElementById('allTabsModal').classList.remove('show');
+        }
+
+        function logout() {
+            localStorage.clear();
+            window.location.href = '/login';
+        }
+
+        // Initialize - load initial data and start unified long polling
+        loadTabs();
+        updateDashboard();
+        longPollDashboard(); // Single long polling for all real-time updates
+        
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', () => {
+            isDashboardPolling = false;
+        });
+    </script>
+</body>
+</html>

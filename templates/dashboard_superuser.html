@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Superuser Dashboard</title>
+    <link rel="stylesheet" href="/static/shared.css">
+    <style>
+        .container { max-width: 1200px; }
+        .status-active { background: #d1ecf1; color: #0c5460; }
+        .status-inactive { background: #f8d7da; color: #721c24; }
+        tr:hover { background: #f8f9fa; }
+        .form-textarea { min-height: 400px; font-family: monospace; }
+        th { background: #f8f9fa; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div>
+                <h1>Superuser Dashboard</h1>
+                <p style="margin: 4px 0 0 0; font-size: 14px; opacity: 0.9;">Welcome, <span id="welcomeUsername">Superuser</span>!</p>
+            </div>
+            <button class="btn" style="background: rgba(139, 92, 246, 0.2); color: #2d3748; font-weight: 600;" onclick="logout()">Logout</button>
+        </div>
+
+        <!-- User Management -->
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                <h3>User Management</h3>
+                <button class="btn btn-primary" onclick="showCreateUserModal()">+ Create User</button>
+            </div>
+            <table id="usersTable">
+                <thead>
+                    <tr>
+                        <th>Username</th>
+                        <th>Role</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="usersTableBody">
+                    <tr><td colspan="4" style="text-align: center; padding: 40px; color: #999;">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Create User Modal -->
+        <div id="createUserModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
+            <div style="background: white; border-radius: 12px; padding: 30px; max-width: 500px; width: 90%;">
+                <h3 style="margin-bottom: 20px;">Create New User</h3>
+                <div class="form-group">
+                    <label class="form-label">Username</label>
+                    <input type="text" class="form-input" id="newUsername" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Password</label>
+                    <input type="password" class="form-input" id="newPassword" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Role</label>
+                    <select class="form-input" id="newRole">
+                        <option value="normal">Normal</option>
+                        <option value="admin">Admin</option>
+                        <option value="superuser">Superuser</option>
+                    </select>
+                </div>
+                <div style="display: flex; gap: 12px; margin-top: 20px;">
+                    <button class="btn" style="background: #e0e0e0; color: #333;" onclick="hideCreateUserModal()">Cancel</button>
+                    <button class="btn btn-primary" onclick="createUser(this)">Create</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Edit User Modal -->
+        <div id="editUserModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
+            <div style="background: white; border-radius: 12px; padding: 30px; max-width: 500px; width: 90%;">
+                <h3 style="margin-bottom: 20px;">Edit User</h3>
+                <input type="hidden" id="editUserId">
+                <div class="form-group">
+                    <label class="form-label">Username</label>
+                    <input type="text" class="form-input" id="editUsername" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Role</label>
+                    <select class="form-input" id="editRole">
+                        <option value="normal">Normal</option>
+                        <option value="admin">Admin</option>
+                        <option value="superuser">Superuser</option>
+                    </select>
+                </div>
+                <div style="display: flex; gap: 12px; margin-top: 20px;">
+                    <button class="btn" style="background: #e0e0e0; color: #333;" onclick="hideEditUserModal()">Cancel</button>
+                    <button class="btn btn-primary" onclick="saveUserEdit(this)">Save</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Change Password Modal -->
+        <div id="changePasswordModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
+            <div style="background: white; border-radius: 12px; padding: 30px; max-width: 500px; width: 90%;">
+                <h3 style="margin-bottom: 20px;">Change Password</h3>
+                <input type="hidden" id="passwordUserId">
+                <p style="margin-bottom: 16px; color: #666;">Changing password for: <strong id="passwordUsername"></strong></p>
+                <div class="form-group">
+                    <label class="form-label">New Password</label>
+                    <input type="password" class="form-input" id="newPasswordInput" required>
+                </div>
+                <div style="display: flex; gap: 12px; margin-top: 20px;">
+                    <button class="btn" style="background: #e0e0e0; color: #333;" onclick="hideChangePasswordModal()">Cancel</button>
+                    <button class="btn" style="background: #6c757d; color: white;" onclick="savePassword(this)">Change Password</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Injector Code Editor -->
+        <div class="card">
+            <h3 style="margin-bottom: 16px;">Injector Code Editor</h3>
+            <div class="form-group">
+                <textarea class="form-textarea" id="codeEditor" placeholder="Loading code..."></textarea>
+            </div>
+            <button class="btn btn-primary" onclick="saveCode(this)">Save Code</button>
+        </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script>
+        const token = localStorage.getItem('session_token');
+        if (!token) window.location.href = '/login';
+        
+        const username = localStorage.getItem('username');
+        if (username) {
+            document.getElementById('welcomeUsername').textContent = username;
+        }
+
+        // Universal loading state helper
+        function setLoading(btn, isLoading) {
+            if (isLoading) {
+                btn.classList.add('loading');
+                btn.disabled = true;
+                btn.dataset.originalText = btn.textContent;
+                btn.textContent = '';
+            } else {
+                btn.classList.remove('loading');
+                btn.disabled = false;
+                if (btn.dataset.originalText) {
+                    btn.textContent = btn.dataset.originalText;
+                }
+            }
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = `toast ${type} show`;
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        async function loadUsers() {
+            try {
+                const res = await fetch('/api/users', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const users = await res.json();
+
+                const tbody = document.getElementById('usersTableBody');
+                if (users.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 40px; color: #999;">No users found</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = users.map(user => {
+                    const roleBadge = {
+                        'superuser': '<span style="background: #8b5cf6; color: white; padding: 4px 8px; border-radius: 4px; font-size: 11px;">Superuser</span>',
+                        'admin': '<span style="background: #3b82f6; color: white; padding: 4px 8px; border-radius: 4px; font-size: 11px;">Admin</span>',
+                        'normal': '<span style="background: #6b7280; color: white; padding: 4px 8px; border-radius: 4px; font-size: 11px;">Normal</span>'
+                    }[user.role];
+
+                    return `
+                        <tr>
+                            <td>${user.username}</td>
+                            <td>${roleBadge}</td>
+                            <td><span class="status-badge status-${user.is_active ? 'active' : 'inactive'}">${user.is_active ? 'Active' : 'Inactive'}</span></td>
+                            <td>
+                                <button class="btn" style="background: #007bff; color: white; font-size: 12px; padding: 6px 12px; margin-right: 4px;" onclick="editUser('${user.user_id}', '${user.username}', '${user.role}')">Edit</button>
+                                <button class="btn" style="background: #6c757d; color: white; font-size: 12px; padding: 6px 12px; margin-right: 4px;" onclick="changePassword('${user.user_id}', '${user.username}')">Password</button>
+                                ${user.is_active 
+                                    ? `<button class="btn" style="background: #ffc107; color: #333; font-size: 12px; padding: 6px 12px; margin-right: 4px;" onclick="toggleUserStatus('${user.user_id}', false, this)">Deactivate</button>`
+                                    : `<button class="btn" style="background: #28a745; color: white; font-size: 12px; padding: 6px 12px; margin-right: 4px;" onclick="toggleUserStatus('${user.user_id}', true, this)">Activate</button>`
+                                }
+                                <button class="btn" style="background: #dc3545; color: white; font-size: 12px; padding: 6px 12px;" onclick="deleteUser('${user.user_id}', '${user.username}', this)">Delete</button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            } catch (e) {
+                console.error('Error loading users:', e);
+            }
+        }
+
+        function showCreateUserModal() {
+            document.getElementById('createUserModal').style.display = 'flex';
+        }
+
+        function hideCreateUserModal() {
+            document.getElementById('createUserModal').style.display = 'none';
+            document.getElementById('newUsername').value = '';
+            document.getElementById('newPassword').value = '';
+            document.getElementById('newRole').value = 'normal';
+        }
+
+        async function createUser(btn) {
+            const username = document.getElementById('newUsername').value.trim();
+            const password = document.getElementById('newPassword').value;
+            const role = document.getElementById('newRole').value;
+
+            if (!username || !password) {
+                showToast('Please fill all fields', 'error');
+                return;
+            }
+
+            setLoading(btn, true);
+            try {
+                const res = await fetch('/api/users', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ username, password, role })
+                });
+
+                if (res.ok) {
+                    showToast('User created successfully!');
+                    hideCreateUserModal();
+                    await loadUsers();
+                } else {
+                    const error = await res.json();
+                    showToast(error.error || 'Failed to create user', 'error');
+                }
+            } catch (e) {
+                showToast('Failed to create user', 'error');
+            } finally {
+                setLoading(btn, false);
+            }
+        }
+
+        async function toggleUserStatus(userId, activate, btn) {
+            const endpoint = activate ? 'reactivate' : 'deactivate';
+            setLoading(btn, true);
+            try {
+                const res = await fetch(`/api/users/${userId}/${endpoint}`, {
+                    method: 'PUT',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (res.ok) {
+                    showToast(`User ${activate ? 'activated' : 'deactivated'} successfully!`);
+                    await loadUsers();
+                } else {
+                    showToast('Failed to update user', 'error');
+                }
+            } catch (e) {
+                showToast('Failed to update user', 'error');
+            } finally {
+                setLoading(btn, false);
+            }
+        }
+
+        function editUser(userId, username, role) {
+            document.getElementById('editUserId').value = userId;
+            document.getElementById('editUsername').value = username;
+            document.getElementById('editRole').value = role;
+            document.getElementById('editUserModal').style.display = 'flex';
+        }
+
+        function hideEditUserModal() {
+            document.getElementById('editUserModal').style.display = 'none';
+        }
+
+        async function saveUserEdit(btn) {
+            const userId = document.getElementById('editUserId').value;
+            const username = document.getElementById('editUsername').value.trim();
+            const role = document.getElementById('editRole').value;
+
+            if (!username || !role) {
+                showToast('All fields are required', 'error');
+                return;
+            }
+
+            setLoading(btn, true);
+            try {
+                const res = await fetch(`/api/users/${userId}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ username, role })
+                });
+
+                if (res.ok) {
+                    showToast('User updated successfully!');
+                    hideEditUserModal();
+                    await loadUsers();
+                } else {
+                    const error = await res.json();
+                    showToast(error.error || 'Failed to update user', 'error');
+                }
+            } catch (e) {
+                showToast('Failed to update user', 'error');
+            } finally {
+                setLoading(btn, false);
+            }
+        }
+
+        function changePassword(userId, username) {
+            document.getElementById('passwordUserId').value = userId;
+            document.getElementById('passwordUsername').textContent = username;
+            document.getElementById('newPasswordInput').value = '';
+            document.getElementById('changePasswordModal').style.display = 'flex';
+        }
+
+        function hideChangePasswordModal() {
+            document.getElementById('changePasswordModal').style.display = 'none';
+        }
+
+        async function savePassword(btn) {
+            const userId = document.getElementById('passwordUserId').value;
+            const password = document.getElementById('newPasswordInput').value;
+
+            if (!password) {
+                showToast('Password cannot be empty', 'error');
+                return;
+            }
+
+            setLoading(btn, true);
+            try {
+                const res = await fetch(`/api/users/${userId}/password`, {
+                    method: 'PUT',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ password })
+                });
+
+                if (res.ok) {
+                    showToast('Password changed successfully!');
+                    hideChangePasswordModal();
+                } else {
+                    const error = await res.json();
+                    showToast(error.error || 'Failed to change password', 'error');
+                }
+            } catch (e) {
+                showToast('Failed to change password', 'error');
+            } finally {
+                setLoading(btn, false);
+            }
+        }
+
+        async function deleteUser(userId, username, btn) {
+            if (!confirm(`Are you sure you want to delete user "${username}"? This action cannot be undone and will delete all their campaigns.`)) {
+                return;
+            }
+
+            setLoading(btn, true);
+            try {
+                const res = await fetch(`/api/users/${userId}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (res.ok) {
+                    showToast('User deleted successfully!');
+                    await loadUsers();
+                } else {
+                    const error = await res.json();
+                    showToast(error.error || 'Failed to delete user', 'error');
+                }
+            } catch (e) {
+                showToast('Failed to delete user', 'error');
+            } finally {
+                setLoading(btn, false);
+            }
+        }
+
+        function showToast(message, type = 'success') {
+            alert(message);
+        }
+
+        async function loadCode() {
+            try {
+                const res = await fetch('/api/injector/template', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await res.json();
+                document.getElementById('codeEditor').value = data.code_template;
+            } catch (e) {
+                showToast('Failed to load code', 'error');
+            }
+        }
+
+        async function saveCode(btn) {
+            const code = document.getElementById('codeEditor').value;
+            if (!code.trim()) {
+                showToast('Code cannot be empty', 'error');
+                return;
+            }
+
+            setLoading(btn, true);
+            try {
+                const res = await fetch('/api/injector/template', {
+                    method: 'PUT',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ code_template: code })
+                });
+
+                if (res.ok) {
+                    showToast('Code saved successfully!');
+                } else {
+                    showToast('Failed to save code', 'error');
+                }
+            } catch (e) {
+                showToast('Failed to save code', 'error');
+            } finally {
+                setLoading(btn, false);
+            }
+        }
+
+        function logout() {
+            localStorage.clear();
+            window.location.href = '/login';
+        }
+
+        loadUsers();
+        loadCode();
+        setInterval(loadUsers, 10000);
+    </script>
+</body>
+</html>
