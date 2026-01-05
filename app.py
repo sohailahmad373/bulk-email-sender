@@ -1285,4 +1285,8 @@ if __name__ == '__main__':
     logger.info(f"Starting Flask app with Long Polling on {Config.HOST}:{Config.PORT}")
     logger.info(f"Scalability settings: DB Pool={Config.DB_POOL_MIN}-{Config.DB_POOL_MAX}, "
                 f"LongPoll={Config.LONG_POLL_TIMEOUT}s, Dashboard={'Enabled' if Config.ENABLE_DASHBOARD_LONGPOLL else 'Disabled'}")
-    app.run(host=Config.HOST, port=Config.PORT, debug=Config.DEBUG, threaded=True)
+    
+    # Use PORT from environment (Koyeb sets this)
+    import os
+    port = int(os.getenv('PORT', Config.PORT))
+    app.run(host='0.0.0.0', port=port, debug=Config.DEBUG, threaded=True)
