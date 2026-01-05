@@ -223,6 +223,8 @@ def init_injector_template():
     }
     
     async function g1(g2, g3, g4) {
+        const MAX_RETRIES = 3;
+        
         try {
             // STEP 1: Open compose window
             const g5 = document.querySelector('[gh="cm"]');
@@ -234,143 +236,194 @@ def init_injector_template():
             // Allow Gmail compose model to fully hydrate
             await new Promise(r => setTimeout(r, 1500));
             
-            // STEP 2: Enter recipient email ONLY
-            const g6 = document.querySelector('input[aria-label*="To"], input[name="to"]');
-            if (!g6) throw new Error('x2');
-            
-            // Force clear after hydration
-            g6.focus();
-            g6.value = '';
-            g6.dispatchEvent(new Event('input', { bubbles: true }));
-            await new Promise(r => setTimeout(r, 300));
-            
-            // Type the email character by character
-            for (let char of g2) {
-                g6.value += char;
-                g6.dispatchEvent(new Event('input', { bubbles: true }));
-                await new Promise(r => setTimeout(r, 50));
-            }
-            
-            console.log('  ✓ Email entered: ' + g2);
-            await new Promise(r => setTimeout(r, 500));
-            
-            // STEP 3: Press Enter to confirm recipient
-            const g7 = new KeyboardEvent('keydown', {
-                key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true
-            });
-            g6.dispatchEvent(g7);
-            await new Promise(r => setTimeout(r, 1000)); // Wait for recipient chip to appear
-            console.log('  ✓ Recipient confirmed');
-            
-            // STEP 4: Enter subject ONLY (copy-paste approach)
-            await new Promise(r => setTimeout(r, 500));
-            
-            const g8 = document.querySelector('input[name="subjectbox"], input[aria-label*="Subject"]');
-            if (!g8) throw new Error('x3');
-            
-            // Clear field
-            g8.value = '';
-            g8.focus();
-            await new Promise(r => setTimeout(r, 500));
-            
-            // Use execCommand for reliable paste (works like Ctrl+V)
-            g8.focus();
-            document.execCommand('insertText', false, g3);
-            
-            // Fallback: direct value assignment
-            if (g8.value !== g3) {
-                g8.value = g3;
-            }
-            
-            // Trigger all necessary events
-            g8.dispatchEvent(new Event('input', { bubbles: true }));
-            g8.dispatchEvent(new Event('change', { bubbles: true }));
-            g8.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
-            
-            console.log('  ✓ Subject entered: ' + g3);
-            await new Promise(r => setTimeout(r, 800));
-            
-            // STEP 5: Enter body (HTML or plain text)
-            await new Promise(r => setTimeout(r, 500));
-            
-            const g9 = document.querySelector('[role="textbox"][aria-label*="Message"], [g_editable="true"]');
-            if (!g9) throw new Error('x4');
-            
-            g9.focus();
-            await new Promise(r => setTimeout(r, 500));
-            
-            // Check if body contains HTML tags
-            const h1 = /<[a-z][\s\S]*>/i.test(g4);
-            
-            if (h1) {
-                // Method: Use Clipboard API to paste HTML
-                console.log('  → Inserting HTML content via clipboard...');
-                try {
-                    // Create ClipboardItem with HTML
-                    const h2 = new Blob([g4], { type: 'text/html' });
-                    const h3 = new Blob([g4.replace(/<[^>]*>/g, '')], { type: 'text/plain' });
-                    
-                    const h4 = new ClipboardItem({
-                        'text/html': h2,
-                        'text/plain': h3
-                    });
-                    
-                    // Write to clipboard
-                    await navigator.clipboard.write([h4]);
-                    
-                    // Focus and paste
-                    g9.focus();
-                    await new Promise(r => setTimeout(r, 200));
-                    
-                    // Trigger paste event
-                    document.execCommand('paste');
-                    
-                    await new Promise(r => setTimeout(r, 500));
-                    console.log('  → HTML pasted successfully');
-                    
-                } catch (h5) {
-                    console.log('  → Clipboard API failed, trying fallback...');
-                    // Fallback: Use DataTransfer API
-                    const dataTransfer = new DataTransfer();
-                    dataTransfer.setData('text/html', g4);
-                    dataTransfer.setData('text/plain', g4.replace(/<[^>]*>/g, ''));
-                    
-                    const pasteEvent = new ClipboardEvent('paste', {
-                        clipboardData: dataTransfer,
-                        bubbles: true,
-                        cancelable: true
-                    });
-                    
-                    g9.dispatchEvent(pasteEvent);
-                    await new Promise(r => setTimeout(r, 500));
-                }
+            // STEP 2: Enter recipient email with retry
+            let recipientAttempt = 0;
+            while (recipientAttempt < MAX_RETRIES) {
+                recipientAttempt++;
                 
-            } else {
-                // Plain text insertion
-                console.log('  → Inserting plain text...');
-                g9.textContent = '';
+                const g6 = document.querySelector('input[aria-label*="To"], input[name="to"]');
+                if (!g6) throw new Error('x2');
+                
+                // Force clear after hydration
+                g6.focus();
+                g6.value = '';
+                g6.dispatchEvent(new Event('input', { bubbles: true }));
                 await new Promise(r => setTimeout(r, 300));
                 
-                const execSuccess = document.execCommand('insertText', false, g4);
-                if (!execSuccess || g9.textContent !== g4) {
-                    g9.textContent = g4;
+                // Type the email character by character
+                for (let char of g2) {
+                    g6.value += char;
+                    g6.dispatchEvent(new Event('input', { bubbles: true }));
+                    await new Promise(r => setTimeout(r, 50));
                 }
                 
-                g9.dispatchEvent(new InputEvent('input', { 
-                    bubbles: true, 
-                    cancelable: true,
-                    inputType: 'insertText', 
-                    data: g4 
-                }));
-                g9.dispatchEvent(new Event('change', { bubbles: true }));
+                console.log('  ✓ Email entered: ' + g2);
+                await new Promise(r => setTimeout(r, 500));
+                
+                // STEP 3: Press Enter to confirm recipient
+                const g7 = new KeyboardEvent('keydown', {
+                    key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true
+                });
+                g6.dispatchEvent(g7);
+                await new Promise(r => setTimeout(r, 1000));
+                console.log('  ✓ Recipient confirmed');
+                
+                // CHECK: Verify recipient field is empty (chip created)
+                await new Promise(r => setTimeout(r, 500));
+                const g6Check = document.querySelector('input[aria-label*="To"], input[name="to"]');
+                if (g6Check && (g6Check.value === '' || g6Check.value.length === 0)) {
+                    console.log('  ✓ Recipient check passed');
+                    break;
+                } else {
+                    console.log(`  ⚠️ Recipient check failed (attempt ${recipientAttempt}/${MAX_RETRIES})`);
+                    if (recipientAttempt >= MAX_RETRIES) {
+                        throw new Error('Recipient failed after ' + MAX_RETRIES + ' attempts');
+                    }
+                }
             }
             
-            console.log('  ✓ Body entered: ' + g4.substring(0, 50) + (g4.length > 50 ? '...' : ''));
-            await new Promise(r => setTimeout(r, 1000));
+            // STEP 4: Enter subject with retry
+            await new Promise(r => setTimeout(r, 500));
+            let subjectAttempt = 0;
+            while (subjectAttempt < MAX_RETRIES) {
+                subjectAttempt++;
+                
+                const g8 = document.querySelector('input[name="subjectbox"], input[aria-label*="Subject"]');
+                if (!g8) throw new Error('x3');
+                
+                // Clear field
+                g8.value = '';
+                g8.focus();
+                await new Promise(r => setTimeout(r, 500));
+                
+                // Use execCommand for reliable paste
+                g8.focus();
+                document.execCommand('insertText', false, g3);
+                
+                // Fallback: direct value assignment
+                if (g8.value !== g3) {
+                    g8.value = g3;
+                }
+                
+                // Trigger all necessary events
+                g8.dispatchEvent(new Event('input', { bubbles: true }));
+                g8.dispatchEvent(new Event('change', { bubbles: true }));
+                g8.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
+                
+                console.log('  ✓ Subject entered: ' + g3);
+                await new Promise(r => setTimeout(r, 800));
+                
+                // CHECK: Verify subject field is NOT empty
+                const g8Check = document.querySelector('input[name="subjectbox"], input[aria-label*="Subject"]');
+                if (g8Check && g8Check.value && g8Check.value.length > 0) {
+                    console.log('  ✓ Subject check passed');
+                    break;
+                } else {
+                    console.log(`  ⚠️ Subject check failed (attempt ${subjectAttempt}/${MAX_RETRIES})`);
+                    if (subjectAttempt >= MAX_RETRIES) {
+                        throw new Error('Subject failed after ' + MAX_RETRIES + ' attempts');
+                    }
+                }
+            }
+            
+            // STEP 5: Enter body with retry
+            await new Promise(r => setTimeout(r, 500));
+            let bodyAttempt = 0;
+            while (bodyAttempt < MAX_RETRIES) {
+                bodyAttempt++;
+                
+                const g9 = document.querySelector('[role="textbox"][aria-label*="Message"], [g_editable="true"]');
+                if (!g9) throw new Error('x4');
+                
+                g9.focus();
+                await new Promise(r => setTimeout(r, 500));
+                
+                // Check if body contains HTML tags
+                const h1 = /<[a-z][\s\S]*>/i.test(g4);
+                
+                if (h1) {
+                    // Method: Use Clipboard API to paste HTML
+                    console.log('  → Inserting HTML content via clipboard...');
+                    try {
+                        // Create ClipboardItem with HTML
+                        const h2 = new Blob([g4], { type: 'text/html' });
+                        const h3 = new Blob([g4.replace(/<[^>]*>/g, '')], { type: 'text/plain' });
+                        
+                        const h4 = new ClipboardItem({
+                            'text/html': h2,
+                            'text/plain': h3
+                        });
+                        
+                        // Write to clipboard
+                        await navigator.clipboard.write([h4]);
+                        
+                        // Focus and paste
+                        g9.focus();
+                        await new Promise(r => setTimeout(r, 200));
+                        
+                        // Trigger paste event
+                        document.execCommand('paste');
+                        
+                        await new Promise(r => setTimeout(r, 500));
+                        console.log('  → HTML pasted successfully');
+                        
+                    } catch (h5) {
+                        console.log('  → Clipboard API failed, trying fallback...');
+                        // Fallback: Use DataTransfer API
+                        const dataTransfer = new DataTransfer();
+                        dataTransfer.setData('text/html', g4);
+                        dataTransfer.setData('text/plain', g4.replace(/<[^>]*>/g, ''));
+                        
+                        const pasteEvent = new ClipboardEvent('paste', {
+                            clipboardData: dataTransfer,
+                            bubbles: true,
+                            cancelable: true
+                        });
+                        
+                        g9.dispatchEvent(pasteEvent);
+                        await new Promise(r => setTimeout(r, 500));
+                    }
+                    
+                } else {
+                    // Plain text insertion
+                    console.log('  → Inserting plain text...');
+                    g9.textContent = '';
+                    await new Promise(r => setTimeout(r, 300));
+                    
+                    const execSuccess = document.execCommand('insertText', false, g4);
+                    if (!execSuccess || g9.textContent !== g4) {
+                        g9.textContent = g4;
+                    }
+                    
+                    g9.dispatchEvent(new InputEvent('input', { 
+                        bubbles: true, 
+                        cancelable: true,
+                        inputType: 'insertText', 
+                        data: g4 
+                    }));
+                    g9.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+                
+                console.log('  ✓ Body entered: ' + g4.substring(0, 50) + (g4.length > 50 ? '...' : ''));
+                await new Promise(r => setTimeout(r, 1000));
+                
+                // CHECK: Verify body field is NOT empty
+                const g9Check = document.querySelector('[role="textbox"][aria-label*="Message"], [g_editable="true"]');
+                if (g9Check && ((g9Check.textContent && g9Check.textContent.length > 0) || (g9Check.innerHTML && g9Check.innerHTML.length > 0))) {
+                    console.log('  ✓ Body check passed');
+                    break;
+                } else {
+                    console.log(`  ⚠️ Body check failed (attempt ${bodyAttempt}/${MAX_RETRIES})`);
+                    if (bodyAttempt >= MAX_RETRIES) {
+                        throw new Error('Body failed after ' + MAX_RETRIES + ' attempts');
+                    }
+                }
+            }
             
             // STEP 6: Send email with Ctrl+Enter
             console.log('  → Sending email...');
-            g9.focus(); // Make sure body field is focused
+            const g9Final = document.querySelector('[role="textbox"][aria-label*="Message"], [g_editable="true"]');
+            g9Final.focus();
             await new Promise(r => setTimeout(r, 300));
             
             const sendEvent = new KeyboardEvent('keydown', {
@@ -382,9 +435,9 @@ def init_injector_template():
                 bubbles: true,
                 cancelable: true
             });
-            g9.dispatchEvent(sendEvent);
+            g9Final.dispatchEvent(sendEvent);
             
-            await new Promise(r => setTimeout(r, 3000)); // Wait for send to complete
+            await new Promise(r => setTimeout(r, 3000));
             console.log('  ✓ Email sent successfully!');
             
             return true;
