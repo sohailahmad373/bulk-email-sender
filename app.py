@@ -1121,58 +1121,6 @@ def get_campaign(campaign_id):
         }), 500
 
 
-@app.route('/api/campaigns/<campaign_id>/restart', methods=['POST'])
-@require_auth
-def restart_campaign(campaign_id):
-    """
-    Restart a campaign by creating a duplicate and starting it
-    Works for any campaign status
-    """
-    import campaign_manager
-    
-    current_user = g.current_user
-    
-    try:
-        # Get original campaign
-        original_campaign = campaign_manager.get_campaign(campaign_id)
-        
-        if not original_campaign:
-            return jsonify({'error': 'Campaign not found'}), 404
-        
-        # Check authorization
-        if current_user['role'] == 'normal' and original_campaign['user_id'] != current_user['user_id']:
-            return jsonify({
-                'error': 'You can only restart your own campaigns',
-                'code': 'FORBIDDEN'
-            }), 403
-        
-        # Create duplicate campaign (automatically starts)
-        new_campaign_id = campaign_manager.create_campaign(
-            user_id=current_user['user_id'],
-            name=f"{original_campaign['name']} (Restarted)",
-            subject=original_campaign['subject'],
-            body=original_campaign['body'],
-            recipients=original_campaign['recipients'],
-            is_html=original_campaign['is_html']
-        )
-        
-        new_campaign = campaign_manager.get_campaign(new_campaign_id)
-        
-        return jsonify({
-            'message': 'Campaign restarted successfully',
-            'original_campaign_id': campaign_id,
-            'new_campaign_id': new_campaign_id,
-            'campaign': new_campaign
-        }), 201
-        
-    except Exception as e:
-        logger.error(f"Error restarting campaign: {e}")
-        return jsonify({
-            'error': 'Failed to restart campaign',
-            'code': 'SERVER_ERROR'
-        }), 500
-
-
 @app.route('/api/campaigns/<campaign_id>', methods=['DELETE'])
 @require_auth
 def delete_campaign(campaign_id):
@@ -1240,59 +1188,6 @@ def pause_campaign(campaign_id):
         return jsonify({'error': 'Failed to pause campaign'}), 500
 
 
-@app.route('/api/campaigns/<campaign_id>/resume', methods=['POST'])
-@require_auth
-def resume_campaign(campaign_id):
-    """Resume a paused campaign"""
-    import campaign_manager
-    
-    current_user = g.current_user
-    
-    try:
-        campaign = campaign_manager.get_campaign(campaign_id)
-        
-        if not campaign:
-            return jsonify({'error': 'Campaign not found'}), 404
-        
-        if current_user['role'] == 'normal' and campaign['user_id'] != current_user['user_id']:
-            return jsonify({'error': 'Forbidden'}), 403
-        
-        updated_campaign = campaign_manager.resume_campaign(campaign_id)
-        
-        if not updated_campaign:
-            return jsonify({'error': 'Campaign not found or not paused'}), 400
-        
-        return jsonify(updated_campaign), 200
-        
-    except Exception as e:
-        logger.error(f"Error resuming campaign: {e}")
-        return jsonify({'error': 'Failed to resume campaign'}), 500
-
-
-@app.route('/api/campaigns/running', methods=['GET'])
-def get_running_campaigns_public():
-    """
-    Get running campaigns (public endpoint for tabs)
-    No authentication required - tabs need to check for work
-    """
-    import campaign_manager
-    
-    try:
-        all_campaigns = campaign_manager.get_all_campaigns()
-        running_campaigns = [c for c in all_campaigns if c['status'] == 'running']
-        
-        # Return minimal info - just what tabs need
-        return jsonify([{
-            'id': c['id'],
-            'status': c['status'],
-            'name': c['name']
-        } for c in running_campaigns]), 200
-        
-    except Exception as e:
-        logger.error(f"Error getting running campaigns: {e}")
-        return jsonify({'error': 'Failed to get campaigns'}), 500
-
-
 @app.route('/api/campaigns/<campaign_id>/status', methods=['GET'])
 def get_campaign_status_public(campaign_id):
     """
@@ -1317,30 +1212,6 @@ def get_campaign_status_public(campaign_id):
     except Exception as e:
         logger.error(f"Error getting campaign status: {e}")
         return jsonify({'error': 'Failed to get campaign status'}), 500
-
-
-@app.route('/api/campaigns/<campaign_id>/assignments/<tab_id>', methods=['GET'])
-def get_assignments(campaign_id, tab_id):
-    """Get assignments for a specific tab"""
-    import campaign_manager
-    
-    try:
-        assignments = campaign_manager.get_tab_assignments(campaign_id, tab_id)
-        
-        if assignments is None:
-            return jsonify({'error': 'Campaign not found'}), 404
-        
-        campaign = campaign_manager.get_campaign(campaign_id)
-        
-        return jsonify({
-            'recipients': assignments,
-            'subject': campaign['subject'],
-            'body': campaign['body']
-        }), 200
-        
-    except Exception as e:
-        logger.error(f"Error getting assignments: {e}")
-        return jsonify({'error': 'Failed to get assignments'}), 500
 
 
 @app.route('/api/campaigns/<campaign_id>/mark-sent', methods=['POST'])
@@ -1388,63 +1259,6 @@ def mark_failed(campaign_id):
     except Exception as e:
         logger.error(f"Error marking failed: {e}")
         return jsonify({'error': 'Failed to mark failed'}), 500
-
-
-@app.route('/api/stats', methods=['GET'])
-def get_global_stats():
-    """Get global statistics"""
-    stats = data_store.get_global_stats()
-    return jsonify(stats), 200
-
-
-@app.route('/api/campaigns/<campaign_id>/stats', methods=['GET'])
-def get_campaign_stats(campaign_id):
-    """Get campaign statistics"""
-    import campaign_manager
-    
-    try:
-        stats = campaign_manager.get_campaign_stats(campaign_id)
-        
-        if stats:
-            return jsonify(stats), 200
-        return jsonify({'error': 'Campaign not found'}), 404
-        
-    except Exception as e:
-        logger.error(f"Error getting campaign stats: {e}")
-        return jsonify({'error': 'Failed to get stats'}), 500
-
-
-@app.route('/api/users/<user_id>/campaigns/recent', methods=['GET'])
-@require_auth
-def get_recent_campaigns(user_id):
-    """
-    Get 3 most recent campaigns for a user
-    Normal users can only view their own campaigns
-    """
-    import campaign_manager
-    
-    current_user = g.current_user
-    
-    # Check authorization
-    if current_user['role'] == 'normal' and current_user['user_id'] != user_id:
-        return jsonify({
-            'error': 'You can only view your own campaigns',
-            'code': 'FORBIDDEN'
-        }), 403
-    
-    try:
-        campaigns = campaign_manager.get_campaigns_by_user(user_id, limit=3)
-        return jsonify(campaigns), 200
-        
-    except Exception as e:
-        logger.error(f"Error getting recent campaigns: {e}")
-        return jsonify({
-            'error': 'Failed to retrieve campaigns',
-            'code': 'SERVER_ERROR'
-        }), 500
-
-
-# Campaign analytics endpoint removed - campaign_details.html page was unused
 
 
 if __name__ == '__main__':

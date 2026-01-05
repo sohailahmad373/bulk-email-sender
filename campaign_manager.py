@@ -134,17 +134,6 @@ def pause_campaign(campaign_id: str) -> Optional[Dict]:
         return None
 
 
-def resume_campaign(campaign_id: str) -> Optional[Dict]:
-    """Resume a paused campaign"""
-    with _lock:
-        if campaign_id in campaigns:
-            campaign = campaigns[campaign_id]
-            if campaign['status'] == 'paused':
-                campaign['status'] = 'running'
-                return campaign.copy()
-        return None
-
-
 def mark_recipient_sent(campaign_id: str, recipient: str) -> bool:
     """Mark a recipient as sent"""
     with _lock:
@@ -185,35 +174,3 @@ def mark_recipient_failed(campaign_id: str, recipient: str, error: str) -> bool:
             
             return True
         return False
-
-
-def get_tab_assignments(campaign_id: str, tab_id: str) -> Optional[List[str]]:
-    """Get assignments for a specific tab"""
-    with _lock:
-        if campaign_id in campaigns:
-            campaign = campaigns[campaign_id]
-            assigned_recipients = campaign.get('assigned_recipients', {})
-            return assigned_recipients.get(tab_id, [])
-        return None
-
-
-def get_campaign_stats(campaign_id: str) -> Optional[Dict]:
-    """Get campaign statistics"""
-    with _lock:
-        if campaign_id in campaigns:
-            campaign = campaigns[campaign_id]
-            
-            total = len(campaign['recipients'])
-            sent = len(campaign['sent_recipients'])
-            failed = len(campaign['failed_recipients'])
-            remaining = total - sent - failed
-            
-            return {
-                'campaign_id': campaign_id,
-                'total_recipients': total,
-                'sent_count': sent,
-                'failed_count': failed,
-                'remaining': remaining,
-                'status': campaign['status']
-            }
-        return None
