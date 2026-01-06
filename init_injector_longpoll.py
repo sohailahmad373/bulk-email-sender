@@ -282,6 +282,14 @@ def init_injector_template():
                 await new Promise(r => setTimeout(r, 250));  // 2x faster: 500 -> 250
                 
                 // STEP 3: Press Enter to confirm recipient
+                // First, press Escape to close any autocomplete dropdown
+                const escapeEvent = new KeyboardEvent('keydown', {
+                    key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true
+                });
+                g6.dispatchEvent(escapeEvent);
+                await new Promise(r => setTimeout(r, 100));
+                
+                // Now press Enter to confirm
                 const g7 = new KeyboardEvent('keydown', {
                     key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true
                 });
@@ -297,6 +305,12 @@ def init_injector_template():
                     break;
                 } else {
                     console.log(`  ⚠️ Recipient check failed (attempt ${recipientAttempt}/${MAX_RETRIES})`);
+                    
+                    // CRITICAL: Clear field before retry to prevent duplication
+                    g6Check.value = '';
+                    g6Check.dispatchEvent(new Event('input', { bubbles: true }));
+                    await new Promise(r => setTimeout(r, 100));
+                    
                     if (recipientAttempt >= MAX_RETRIES) {
                         throw new Error('Recipient failed after ' + MAX_RETRIES + ' attempts');
                     }
