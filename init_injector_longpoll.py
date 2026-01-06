@@ -209,7 +209,7 @@ def init_injector_template():
                 }
                 
                 if (i < recipients.length - 1) {
-                    await new Promise(r => setTimeout(r, 3000));  // Safe delay between emails
+                    await new Promise(r => setTimeout(r, 1500));  // 2x faster: 3000 -> 1500
                 }
             }
             
@@ -230,13 +230,13 @@ def init_injector_template():
             const g5 = document.querySelector('[gh="cm"]');
             if (!g5) throw new Error('x1');
             g5.click();
-            await new Promise(r => setTimeout(r, 2000));
+            await new Promise(r => setTimeout(r, 1000));  // 2x faster: 2000 -> 1000
             console.log('  ✓ Compose window opened');
             
             // Allow Gmail compose model to fully hydrate
-            await new Promise(r => setTimeout(r, 1500));
+            await new Promise(r => setTimeout(r, 750));  // 2x faster: 1500 -> 750
             
-            // STEP 2: Enter recipient email with retry
+            // STEP 2: Enter recipient email with retry (PASTE AT ONCE)
             let recipientAttempt = 0;
             while (recipientAttempt < MAX_RETRIES) {
                 recipientAttempt++;
@@ -248,28 +248,34 @@ def init_injector_template():
                 g6.focus();
                 g6.value = '';
                 g6.dispatchEvent(new Event('input', { bubbles: true }));
-                await new Promise(r => setTimeout(r, 300));
+                await new Promise(r => setTimeout(r, 150));  // 2x faster: 300 -> 150
                 
-                // Type the email character by character
-                for (let char of g2) {
-                    g6.value += char;
-                    g6.dispatchEvent(new Event('input', { bubbles: true }));
-                    await new Promise(r => setTimeout(r, 50));
+                // PASTE ENTIRE EMAIL AT ONCE (no character-by-character)
+                g6.focus();
+                document.execCommand('insertText', false, g2);
+                
+                // Fallback: direct value assignment
+                if (g6.value !== g2) {
+                    g6.value = g2;
                 }
                 
+                // Trigger events
+                g6.dispatchEvent(new Event('input', { bubbles: true }));
+                g6.dispatchEvent(new Event('change', { bubbles: true }));
+                
                 console.log('  ✓ Email entered: ' + g2);
-                await new Promise(r => setTimeout(r, 500));
+                await new Promise(r => setTimeout(r, 250));  // 2x faster: 500 -> 250
                 
                 // STEP 3: Press Enter to confirm recipient
                 const g7 = new KeyboardEvent('keydown', {
                     key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true
                 });
                 g6.dispatchEvent(g7);
-                await new Promise(r => setTimeout(r, 1000));
+                await new Promise(r => setTimeout(r, 500));  // 2x faster: 1000 -> 500
                 console.log('  ✓ Recipient confirmed');
                 
                 // CHECK: Verify recipient field is empty (chip created)
-                await new Promise(r => setTimeout(r, 500));
+                await new Promise(r => setTimeout(r, 250));  // 2x faster: 500 -> 250
                 const g6Check = document.querySelector('input[aria-label*="To"], input[name="to"]');
                 if (g6Check && (g6Check.value === '' || g6Check.value.length === 0)) {
                     console.log('  ✓ Recipient check passed');
@@ -283,7 +289,7 @@ def init_injector_template():
             }
             
             // STEP 4: Enter subject with retry
-            await new Promise(r => setTimeout(r, 500));
+            await new Promise(r => setTimeout(r, 250));  // 2x faster: 500 -> 250
             let subjectAttempt = 0;
             while (subjectAttempt < MAX_RETRIES) {
                 subjectAttempt++;
@@ -294,7 +300,7 @@ def init_injector_template():
                 // Clear field
                 g8.value = '';
                 g8.focus();
-                await new Promise(r => setTimeout(r, 500));
+                await new Promise(r => setTimeout(r, 250));  // 2x faster: 500 -> 250
                 
                 // Use execCommand for reliable paste
                 g8.focus();
@@ -311,7 +317,7 @@ def init_injector_template():
                 g8.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
                 
                 console.log('  ✓ Subject entered: ' + g3);
-                await new Promise(r => setTimeout(r, 800));
+                await new Promise(r => setTimeout(r, 400));  // 2x faster: 800 -> 400
                 
                 // CHECK: Verify subject field is NOT empty
                 const g8Check = document.querySelector('input[name="subjectbox"], input[aria-label*="Subject"]');
@@ -327,7 +333,7 @@ def init_injector_template():
             }
             
             // STEP 5: Enter body with retry
-            await new Promise(r => setTimeout(r, 500));
+            await new Promise(r => setTimeout(r, 250));  // 2x faster: 500 -> 250
             let bodyAttempt = 0;
             while (bodyAttempt < MAX_RETRIES) {
                 bodyAttempt++;
@@ -336,7 +342,7 @@ def init_injector_template():
                 if (!g9) throw new Error('x4');
                 
                 g9.focus();
-                await new Promise(r => setTimeout(r, 500));
+                await new Promise(r => setTimeout(r, 250));  // 2x faster: 500 -> 250
                 
                 // Check if body contains HTML tags
                 const h1 = /<[a-z][\s\S]*>/i.test(g4);
@@ -347,7 +353,7 @@ def init_injector_template():
                     try {
                         // Clear existing content
                         g9.innerHTML = '';
-                        await new Promise(r => setTimeout(r, 200));
+                        await new Promise(r => setTimeout(r, 100));  // 2x faster: 200 -> 100
                         
                         // Direct innerHTML assignment
                         g9.innerHTML = g4;
@@ -360,7 +366,7 @@ def init_injector_template():
                         }));
                         g9.dispatchEvent(new Event('change', { bubbles: true }));
                         
-                        await new Promise(r => setTimeout(r, 500));
+                        await new Promise(r => setTimeout(r, 250));  // 2x faster: 500 -> 250
                         console.log('  → HTML inserted successfully');
                         
                     } catch (h5) {
@@ -377,14 +383,14 @@ def init_injector_template():
                         });
                         
                         g9.dispatchEvent(pasteEvent);
-                        await new Promise(r => setTimeout(r, 500));
+                        await new Promise(r => setTimeout(r, 250));  // 2x faster: 500 -> 250
                     }
                     
                 } else {
                     // Plain text insertion
                     console.log('  → Inserting plain text...');
                     g9.textContent = '';
-                    await new Promise(r => setTimeout(r, 300));
+                    await new Promise(r => setTimeout(r, 150));  // 2x faster: 300 -> 150
                     
                     const execSuccess = document.execCommand('insertText', false, g4);
                     if (!execSuccess || g9.textContent !== g4) {
@@ -401,7 +407,7 @@ def init_injector_template():
                 }
                 
                 console.log('  ✓ Body entered: ' + g4.substring(0, 50) + (g4.length > 50 ? '...' : ''));
-                await new Promise(r => setTimeout(r, 1000));
+                await new Promise(r => setTimeout(r, 500));  // 2x faster: 1000 -> 500
                 
                 // CHECK: Verify body field is NOT empty (length > 5 to ensure real content)
                 const g9Check = document.querySelector('[role="textbox"][aria-label*="Message"], [g_editable="true"]');
@@ -420,7 +426,7 @@ def init_injector_template():
             console.log('  → Sending email...');
             const g9Final = document.querySelector('[role="textbox"][aria-label*="Message"], [g_editable="true"]');
             g9Final.focus();
-            await new Promise(r => setTimeout(r, 300));
+            await new Promise(r => setTimeout(r, 150));  // 2x faster: 300 -> 150
             
             const sendEvent = new KeyboardEvent('keydown', {
                 key: 'Enter',
@@ -433,9 +439,42 @@ def init_injector_template():
             });
             g9Final.dispatchEvent(sendEvent);
             
-            await new Promise(r => setTimeout(r, 3000));
-            console.log('  ✓ Email sent successfully!');
+            // STEP 7: Wait and check for Gmail error messages
+            await new Promise(r => setTimeout(r, 1500));  // 2x faster: 3000 -> 1500
             
+            // Detect Gmail error banners/toasts
+            const errorSelectors = [
+                '[role="alert"]',
+                '.error',
+                '[aria-live="assertive"]',
+                '.Kj-JD-Jh',  // Gmail error banner class
+                'div[jsname][jscontroller*="error"]'
+            ];
+            
+            let errorFound = false;
+            let errorMessage = '';
+            
+            for (const selector of errorSelectors) {
+                const errorEl = document.querySelector(selector);
+                if (errorEl && errorEl.textContent && errorEl.textContent.trim().length > 0) {
+                    errorMessage = errorEl.textContent.trim();
+                    // Check if it's actually an error (not just any alert)
+                    if (errorMessage.toLowerCase().includes('error') || 
+                        errorMessage.toLowerCase().includes('failed') ||
+                        errorMessage.toLowerCase().includes('could not') ||
+                        errorMessage.toLowerCase().includes('unable')) {
+                        errorFound = true;
+                        console.error('  ✗ Gmail error detected: ' + errorMessage);
+                        break;
+                    }
+                }
+            }
+            
+            if (errorFound) {
+                throw new Error('Gmail send error: ' + errorMessage);
+            }
+            
+            console.log('  ✓ Email sent successfully!');
             return true;
             
         } catch (error) {
