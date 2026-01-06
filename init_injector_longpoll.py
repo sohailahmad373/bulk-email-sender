@@ -248,33 +248,15 @@ def init_injector_template():
                 g6.focus();
                 await new Promise(r => setTimeout(r, 150));  // 2x faster: 300 -> 150
                 
-                // PASTE ENTIRE EMAIL AT ONCE (with try-catch like body field)
-                try {
-                    // Primary method: execCommand
-                    g6.value = '';
-                    g6.dispatchEvent(new Event('input', { bubbles: true }));
-                    await new Promise(r => setTimeout(r, 50));
-                    
-                    const execSuccess = document.execCommand('insertText', false, g2);
-                    
-                    // Check if it actually worked
-                    await new Promise(r => setTimeout(r, 100));
-                    if (!execSuccess || g6.value !== g2) {
-                        // execCommand failed, use fallback
-                        throw new Error('execCommand failed');
-                    }
-                    
-                    // Trigger events
-                    g6.dispatchEvent(new Event('input', { bubbles: true }));
-                    g6.dispatchEvent(new Event('change', { bubbles: true }));
-                } catch (e) {
-                    // Fallback: direct value assignment
-                    g6.value = '';
-                    await new Promise(r => setTimeout(r, 50));
-                    g6.value = g2;
-                    g6.dispatchEvent(new Event('input', { bubbles: true }));
-                    g6.dispatchEvent(new Event('change', { bubbles: true }));
-                }
+                // Direct value assignment (most reliable for recipient field)
+                g6.value = '';
+                g6.dispatchEvent(new Event('input', { bubbles: true }));
+                await new Promise(r => setTimeout(r, 100));
+                
+                // Set email directly
+                g6.value = g2;
+                g6.dispatchEvent(new Event('input', { bubbles: true }));
+                g6.dispatchEvent(new Event('change', { bubbles: true }));
                 
                 console.log('  ✓ Email entered: ' + g2);
                 await new Promise(r => setTimeout(r, 250));  // 2x faster: 500 -> 250
