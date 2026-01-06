@@ -12,5 +12,5 @@ COPY . .
 # Expose port (Koyeb will set this via PORT env var)
 EXPOSE 8000
 
-# Run with Gunicorn (production-ready) - SINGLE WORKER for in-memory data store
-CMD ["gunicorn", "app:app", "--bind", "0.0.0.0:8000", "--workers", "1", "--threads", "8", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-"]
+# Run with Gunicorn using gevent workers for async I/O (handles 1000+ concurrent connections)
+CMD ["gunicorn", "app:app", "--bind", "0.0.0.0:8000", "--worker-class", "gevent", "--workers", "1", "--worker-connections", "1000", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-"]
