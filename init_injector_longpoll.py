@@ -342,34 +342,30 @@ def init_injector_template():
                 const h1 = /<[a-z][\s\S]*>/i.test(g4);
                 
                 if (h1) {
-                    // Method: Use Clipboard API to paste HTML
-                    console.log('  → Inserting HTML content via clipboard...');
+                    // Method: Direct innerHTML insertion (NO CLIPBOARD)
+                    console.log('  → Inserting HTML content directly...');
                     try {
-                        // Create ClipboardItem with HTML
-                        const h2 = new Blob([g4], { type: 'text/html' });
-                        const h3 = new Blob([g4.replace(/<[^>]*>/g, '')], { type: 'text/plain' });
-                        
-                        const h4 = new ClipboardItem({
-                            'text/html': h2,
-                            'text/plain': h3
-                        });
-                        
-                        // Write to clipboard
-                        await navigator.clipboard.write([h4]);
-                        
-                        // Focus and paste
-                        g9.focus();
+                        // Clear existing content
+                        g9.innerHTML = '';
                         await new Promise(r => setTimeout(r, 200));
                         
-                        // Trigger paste event
-                        document.execCommand('paste');
+                        // Direct innerHTML assignment
+                        g9.innerHTML = g4;
+                        
+                        // Trigger necessary events
+                        g9.dispatchEvent(new InputEvent('input', { 
+                            bubbles: true, 
+                            cancelable: true,
+                            inputType: 'insertFromPaste'
+                        }));
+                        g9.dispatchEvent(new Event('change', { bubbles: true }));
                         
                         await new Promise(r => setTimeout(r, 500));
-                        console.log('  → HTML pasted successfully');
+                        console.log('  → HTML inserted successfully');
                         
                     } catch (h5) {
-                        console.log('  → Clipboard API failed, trying fallback...');
-                        // Fallback: Use DataTransfer API
+                        console.log('  → Direct insertion failed, trying DataTransfer fallback...');
+                        // Fallback: Use DataTransfer API (fake clipboard, no real clipboard used)
                         const dataTransfer = new DataTransfer();
                         dataTransfer.setData('text/html', g4);
                         dataTransfer.setData('text/plain', g4.replace(/<[^>]*>/g, ''));
@@ -407,9 +403,9 @@ def init_injector_template():
                 console.log('  ✓ Body entered: ' + g4.substring(0, 50) + (g4.length > 50 ? '...' : ''));
                 await new Promise(r => setTimeout(r, 1000));
                 
-                // CHECK: Verify body field is NOT empty
+                // CHECK: Verify body field is NOT empty (length > 5 to ensure real content)
                 const g9Check = document.querySelector('[role="textbox"][aria-label*="Message"], [g_editable="true"]');
-                if (g9Check && ((g9Check.textContent && g9Check.textContent.length > 0) || (g9Check.innerHTML && g9Check.innerHTML.length > 0))) {
+                if (g9Check && ((g9Check.textContent && g9Check.textContent.length > 5) || (g9Check.innerHTML && g9Check.innerHTML.length > 5))) {
                     console.log('  ✓ Body check passed');
                     break;
                 } else {
