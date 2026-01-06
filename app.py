@@ -1406,7 +1406,12 @@ def mark_failed(campaign_id):
         return jsonify({'error': 'Failed to mark failed'}), 500
 
 
-if __name__ == '__main__':
+# =============================================================================
+# APPLICATION INITIALIZATION (runs for both Gunicorn and direct execution)
+# =============================================================================
+
+def initialize_app():
+    """Initialize database and system settings"""
     # Initialize database connection pool (scalable via Config)
     logger.info("Initializing database connection pool...")
     db.initialize_pool()  # Uses Config.DB_POOL_MIN and Config.DB_POOL_MAX
@@ -1418,14 +1423,14 @@ if __name__ == '__main__':
         logger.info("✓ Configuration valid")
     except ValueError as e:
         logger.error(f"Configuration error: {e}")
-        exit(1)
+        raise
     
     # Test database connection
     if db.test_connection():
         logger.info("✓ Database connection successful")
     else:
         logger.error("✗ Database connection failed")
-        exit(1)
+        raise Exception("Database connection failed")
     
     # Initialize system settings (create table if needed)
     logger.info("Initializing system settings...")
@@ -1452,12 +1457,15 @@ if __name__ == '__main__':
     logger.info(f"Starting Flask app with Long Polling on {Config.HOST}:{Config.PORT}")
     logger.info(f"Scalability settings: DB Pool={Config.DB_POOL_MIN}-{Config.DB_POOL_MAX}, "
                 f"LongPoll={Config.LONG_POLL_TIMEOUT}s, Dashboard={'Enabled' if Config.ENABLE_DASHBOARD_LONGPOLL else 'Disabled'}")
-    
+
+
+# Initialize app when module is loaded (works with Gunicorn)
+initialize_app()
+
+
+if __name__ == '__main__':
     # Use PORT from environment (Koyeb/Render sets this)
     import os
     port = int(os.getenv('PORT', Config.PORT))
-    
-    # Only run if not using Gunicorn (for local development)
-    if os.getenv('WERKZEUG_RUN_MAIN') != 'true' or os.getenv('GUNICORN_CMD_ARGS') is None:
-        logger.info(f"Running on port {port}")
-        app.run(host='0.0.0.0', port=port, debug=Config.DEBUG, threaded=True)
+    logger.info(f"Running on port {port}")
+    app.run(host='0.0.0.0', port=port, debug=Config.DEBUG, threaded=True)
