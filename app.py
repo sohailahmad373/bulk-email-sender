@@ -1453,7 +1453,11 @@ if __name__ == '__main__':
     logger.info(f"Scalability settings: DB Pool={Config.DB_POOL_MIN}-{Config.DB_POOL_MAX}, "
                 f"LongPoll={Config.LONG_POLL_TIMEOUT}s, Dashboard={'Enabled' if Config.ENABLE_DASHBOARD_LONGPOLL else 'Disabled'}")
     
-    # Use PORT from environment (Koyeb sets this)
+    # Use PORT from environment (Koyeb/Render sets this)
     import os
     port = int(os.getenv('PORT', Config.PORT))
-    app.run(host='0.0.0.0', port=port, debug=Config.DEBUG, threaded=True)
+    
+    # Only run if not using Gunicorn (for local development)
+    if os.getenv('WERKZEUG_RUN_MAIN') != 'true' or os.getenv('GUNICORN_CMD_ARGS') is None:
+        logger.info(f"Running on port {port}")
+        app.run(host='0.0.0.0', port=port, debug=Config.DEBUG, threaded=True)
