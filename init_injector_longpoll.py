@@ -282,12 +282,17 @@ def init_injector_template():
                 await new Promise(r => setTimeout(r, 250));  // 2x faster: 500 -> 250
                 
                 // STEP 3: Press Enter to confirm recipient
-                // First, press Escape to close any autocomplete dropdown
-                const escapeEvent = new KeyboardEvent('keydown', {
-                    key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true
-                });
-                g6.dispatchEvent(escapeEvent);
-                await new Promise(r => setTimeout(r, 100));
+                // Check if autocomplete dropdown is open and close it
+                const autocompleteDropdown = document.querySelector('[role="listbox"], .Jd, [jsname="VNBFHb"]');
+                if (autocompleteDropdown && autocompleteDropdown.offsetParent !== null) {
+                    // Dropdown is visible, close it with Escape
+                    const escapeEvent = new KeyboardEvent('keydown', {
+                        key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true
+                    });
+                    g6.dispatchEvent(escapeEvent);
+                    await new Promise(r => setTimeout(r, 100));
+                    console.log('  → Closed autocomplete dropdown');
+                }
                 
                 // Now press Enter to confirm
                 const g7 = new KeyboardEvent('keydown', {
