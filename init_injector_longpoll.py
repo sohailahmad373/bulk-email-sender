@@ -255,7 +255,14 @@ def init_injector_template():
                     g6.dispatchEvent(new Event('input', { bubbles: true }));
                     await new Promise(r => setTimeout(r, 50));
                     
-                    document.execCommand('insertText', false, g2);
+                    const execSuccess = document.execCommand('insertText', false, g2);
+                    
+                    // Check if it actually worked
+                    await new Promise(r => setTimeout(r, 100));
+                    if (!execSuccess || g6.value !== g2) {
+                        // execCommand failed, use fallback
+                        throw new Error('execCommand failed');
+                    }
                     
                     // Trigger events
                     g6.dispatchEvent(new Event('input', { bubbles: true }));
@@ -314,7 +321,14 @@ def init_injector_template():
                     g8.dispatchEvent(new Event('input', { bubbles: true }));
                     await new Promise(r => setTimeout(r, 50));
                     
-                    document.execCommand('insertText', false, g3);
+                    const execSuccess = document.execCommand('insertText', false, g3);
+                    
+                    // Check if it actually worked
+                    await new Promise(r => setTimeout(r, 100));
+                    if (!execSuccess || g8.value !== g3) {
+                        // execCommand failed, use fallback
+                        throw new Error('execCommand failed');
+                    }
                     
                     // Trigger all necessary events
                     g8.dispatchEvent(new Event('input', { bubbles: true }));
