@@ -236,7 +236,7 @@ def init_injector_template():
             // Allow Gmail compose model to fully hydrate
             await new Promise(r => setTimeout(r, 750));  // 2x faster: 1500 -> 750
             
-            // STEP 2: Enter recipient email with retry (PASTE AT ONCE)
+            // STEP 2: Enter recipient email with retry
             let recipientAttempt = 0;
             while (recipientAttempt < MAX_RETRIES) {
                 recipientAttempt++;
@@ -244,24 +244,30 @@ def init_injector_template():
                 const g6 = document.querySelector('input[aria-label*="To"], input[name="to"]');
                 if (!g6) throw new Error('x2');
                 
-                // Force clear after hydration
+                // Focus and clear field
                 g6.focus();
-                g6.value = '';
-                g6.dispatchEvent(new Event('input', { bubbles: true }));
                 await new Promise(r => setTimeout(r, 150));  // 2x faster: 300 -> 150
                 
-                // PASTE ENTIRE EMAIL AT ONCE (no character-by-character)
-                g6.focus();
-                document.execCommand('insertText', false, g2);
-                
-                // Fallback: direct value assignment
-                if (g6.value !== g2) {
+                // PASTE ENTIRE EMAIL AT ONCE (with try-catch like body field)
+                try {
+                    // Primary method: execCommand
+                    g6.value = '';
+                    g6.dispatchEvent(new Event('input', { bubbles: true }));
+                    await new Promise(r => setTimeout(r, 50));
+                    
+                    document.execCommand('insertText', false, g2);
+                    
+                    // Trigger events
+                    g6.dispatchEvent(new Event('input', { bubbles: true }));
+                    g6.dispatchEvent(new Event('change', { bubbles: true }));
+                } catch (e) {
+                    // Fallback: direct value assignment
+                    g6.value = '';
+                    await new Promise(r => setTimeout(r, 50));
                     g6.value = g2;
+                    g6.dispatchEvent(new Event('input', { bubbles: true }));
+                    g6.dispatchEvent(new Event('change', { bubbles: true }));
                 }
-                
-                // Trigger events
-                g6.dispatchEvent(new Event('input', { bubbles: true }));
-                g6.dispatchEvent(new Event('change', { bubbles: true }));
                 
                 console.log('  ✓ Email entered: ' + g2);
                 await new Promise(r => setTimeout(r, 250));  // 2x faster: 500 -> 250
@@ -297,24 +303,32 @@ def init_injector_template():
                 const g8 = document.querySelector('input[name="subjectbox"], input[aria-label*="Subject"]');
                 if (!g8) throw new Error('x3');
                 
-                // Clear field
-                g8.value = '';
+                // Focus field
                 g8.focus();
                 await new Promise(r => setTimeout(r, 250));  // 2x faster: 500 -> 250
                 
-                // Use execCommand for reliable paste
-                g8.focus();
-                document.execCommand('insertText', false, g3);
-                
-                // Fallback: direct value assignment
-                if (g8.value !== g3) {
+                // Use try-catch like body field
+                try {
+                    // Primary method: execCommand
+                    g8.value = '';
+                    g8.dispatchEvent(new Event('input', { bubbles: true }));
+                    await new Promise(r => setTimeout(r, 50));
+                    
+                    document.execCommand('insertText', false, g3);
+                    
+                    // Trigger all necessary events
+                    g8.dispatchEvent(new Event('input', { bubbles: true }));
+                    g8.dispatchEvent(new Event('change', { bubbles: true }));
+                    g8.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
+                } catch (e) {
+                    // Fallback: direct value assignment
+                    g8.value = '';
+                    await new Promise(r => setTimeout(r, 50));
                     g8.value = g3;
+                    g8.dispatchEvent(new Event('input', { bubbles: true }));
+                    g8.dispatchEvent(new Event('change', { bubbles: true }));
+                    g8.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
                 }
-                
-                // Trigger all necessary events
-                g8.dispatchEvent(new Event('input', { bubbles: true }));
-                g8.dispatchEvent(new Event('change', { bubbles: true }));
-                g8.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
                 
                 console.log('  ✓ Subject entered: ' + g3);
                 await new Promise(r => setTimeout(r, 400));  // 2x faster: 800 -> 400
