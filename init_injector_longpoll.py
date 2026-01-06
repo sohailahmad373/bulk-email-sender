@@ -258,6 +258,26 @@ def init_injector_template():
                 g6.dispatchEvent(new Event('input', { bubbles: true }));
                 g6.dispatchEvent(new Event('change', { bubbles: true }));
                 
+                // CRITICAL: Wait and verify value actually stuck (especially for background tabs)
+                await new Promise(r => setTimeout(r, 200));
+                
+                // Check if value is correct
+                if (g6.value !== g2) {
+                    console.log(`  ⚠️ Value mismatch: expected "${g2}", got "${g6.value}"`);
+                    // Retry with longer delay
+                    g6.value = '';
+                    await new Promise(r => setTimeout(r, 100));
+                    g6.value = g2;
+                    g6.dispatchEvent(new Event('input', { bubbles: true }));
+                    g6.dispatchEvent(new Event('change', { bubbles: true }));
+                    await new Promise(r => setTimeout(r, 300));
+                    
+                    // Final check
+                    if (g6.value !== g2) {
+                        console.log(`  ⚠️ Still wrong: "${g6.value}" - continuing anyway`);
+                    }
+                }
+                
                 console.log('  ✓ Email entered: ' + g2);
                 await new Promise(r => setTimeout(r, 250));  // 2x faster: 500 -> 250
                 
