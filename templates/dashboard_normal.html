@@ -5,6 +5,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Email Campaign</title>
     <link rel="stylesheet" href="/static/shared.css">
+    <style>
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* Mobile responsive preview */
+        @media (max-width: 768px) {
+            #emailPreviewContent {
+                max-height: 200px !important;
+                font-size: 14px;
+            }
+            
+            #modalTabsList {
+                max-height: 150px !important;
+            }
+        }
+    </style>
 </head>
 <body>
     <div class="container">
@@ -152,11 +170,33 @@
                 <button class="modal-close" onclick="closeConfirmModal()">&times;</button>
             </div>
             <div class="modal-body">
-                <p style="margin-bottom: 16px;">The following tabs will start sending emails:</p>
-                <div id="modalTabsList" style="max-height: 200px; overflow-y: auto;">
+                <!-- Email Preview Section (NEW - at top) -->
+                <div id="emailPreviewSection" style="margin-bottom: 24px; padding: 16px; background: #f8f9fa; border-radius: 8px; border: 1px solid #dee2e6;">
+                    <h4 style="margin: 0 0 12px 0; font-size: 16px; color: #495057;">📧 Email Preview (What recipients will see)</h4>
+                    <div id="emailPreviewLoading" style="text-align: center; padding: 20px; color: #6c757d;">
+                        <div style="display: inline-block; width: 20px; height: 20px; border: 3px solid #f3f3f3; border-top: 3px solid #667eea; border-radius: 50%; animation: spin 1s linear infinite;"></div>
+                        <p style="margin-top: 8px;">Rendering preview...</p>
+                    </div>
+                    <div id="emailPreviewContent" style="display: none; max-height: 300px; overflow-y: auto; padding: 16px; background: white; border-radius: 6px; border: 1px solid #ced4da; font-family: Arial, sans-serif; line-height: 1.6;">
+                        <!-- Preview content will be inserted here -->
+                    </div>
+                    <div id="emailPreviewError" style="display: none; padding: 12px; background: #f8d7da; border-radius: 6px; color: #721c24; font-size: 14px;">
+                        ⚠️ Failed to load preview. Email will still be sent.
+                    </div>
+                </div>
+
+                <!-- Action Buttons (MOVED TO TOP) -->
+                <div style="display: flex; gap: 12px; margin-bottom: 24px;">
+                    <button class="btn btn-secondary" onclick="closeConfirmModal()" style="flex: 1;">Cancel</button>
+                    <button class="btn btn-success" id="confirmStartBtn" onclick="confirmStart(this)" style="flex: 2;">Start Campaign</button>
+                </div>
+
+                <!-- Campaign Details -->
+                <p style="margin-bottom: 16px; font-weight: 600; color: #495057;">The following tabs will start sending emails:</p>
+                <div id="modalTabsList" style="max-height: 200px; overflow-y: auto; margin-bottom: 16px;">
                     <!-- Tabs will be listed here -->
                 </div>
-                <p style="margin-top: 16px; color: #666; font-size: 14px;">
+                <p style="color: #666; font-size: 14px;">
                     <strong>Total Recipients:</strong> <span id="modalRecipientCount">0</span>
                 </p>
                 
@@ -174,10 +214,6 @@
                         <!-- Excluded entries will be listed here -->
                     </div>
                 </div>
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-secondary" onclick="closeConfirmModal()">Cancel</button>
-                <button class="btn btn-success" id="confirmStartBtn" onclick="confirmStart(this)">Start Campaign</button>
             </div>
         </div>
     </div>
@@ -633,7 +669,11 @@
                     excludedSection.style.display = 'none';
                 }
                 
+                // Show modal
                 document.getElementById('confirmModal').classList.add('show');
+                
+                // Load preview asynchronously
+                loadEmailPreview(body, isHtml);
                 
                 // Store data for confirmation (use unique recipients only)
                 window.pendingCampaign = { 
@@ -641,13 +681,58 @@
                     body, 
                     recipients: uniqueRecipients.join('\n'), 
                     isHtml, 
-                    isResume: false 
+                    isResume: false,
+                    renderedBody: null  // Will be set by preview
                 };
 
             } catch (e) {
                 showToast(e.message || 'Failed to prepare campaign', 'error');
             } finally {
                 setLoading(btn, false);
+            }
+        }
+
+        // NEW: Load email preview
+        async function loadEmailPreview(body, isHtml) {
+            const loadingEl = document.getElementById('emailPreviewLoading');
+            const contentEl = document.getElementById('emailPreviewContent');
+            const errorEl = document.getElementById('emailPreviewError');
+            
+            // Reset states
+            loadingEl.style.display = 'block';
+            contentEl.style.display = 'none';
+            errorEl.style.display = 'none';
+            
+            try {
+                const res = await fetch('/api/campaigns/preview', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ body, is_html: isHtml })
+                });
+                
+                if (!res.ok) {
+                    throw new Error('Preview failed');
+                }
+                
+                const data = await res.json();
+                
+                // Store rendered body for campaign creation
+                if (window.pendingCampaign) {
+                    window.pendingCampaign.renderedBody = data.rendered_body;
+                }
+                
+                // Show preview
+                loadingEl.style.display = 'none';
+                contentEl.style.display = 'block';
+                contentEl.innerHTML = data.rendered_body;
+                
+            } catch (error) {
+                console.error('Preview error:', error);
+                loadingEl.style.display = 'none';
+                errorEl.style.display = 'block';
             }
         }
 
@@ -729,7 +814,7 @@
                 return;
             }
             
-            const { subject, body, recipients, isHtml, isResume, oldCampaignId } = window.pendingCampaign;
+            const { subject, body, recipients, isHtml, isResume, oldCampaignId, renderedBody } = window.pendingCampaign;
             
             console.log('Starting campaign with:', { subject, recipientCount: recipients.split('\n').length, isHtml, isResume });
             
@@ -758,7 +843,7 @@
                     }
                 }
 
-                // Create campaign - it starts automatically
+                // Create campaign with rendered body - it starts automatically
                 console.log('Creating new campaign...');
                 const createRes = await fetch('/api/campaigns', {
                     method: 'POST',
@@ -766,7 +851,14 @@
                         'Authorization': `Bearer ${token}`,
                         'Content-Type': 'application/json'
                     },
-                    body: JSON.stringify({ subject, body, recipients, name: 'Campaign', is_html: isHtml })
+                    body: JSON.stringify({ 
+                        subject, 
+                        body,  // Original body (for reference)
+                        rendered_body: renderedBody,  // Pre-rendered body (what tabs will use)
+                        recipients, 
+                        name: 'Campaign', 
+                        is_html: isHtml 
+                    })
                 });
 
                 if (!createRes.ok) {

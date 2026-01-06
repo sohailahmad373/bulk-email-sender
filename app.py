@@ -1109,12 +1109,65 @@ def get_campaigns():
         }), 500
 
 
+@app.route('/api/campaigns/preview', methods=['POST'])
+@require_auth
+def preview_campaign():
+    """
+    Preview campaign - renders HTML to final format
+    Returns the exact content that will be sent to recipients
+    """
+    data = request.json
+    body = data.get('body', '').strip()
+    is_html = data.get('is_html', False)
+    
+    if not body:
+        return jsonify({
+            'error': 'Body is required',
+            'code': 'VALIDATION_ERROR'
+        }), 400
+    
+    try:
+        if is_html:
+            # Render HTML to final format (same as tabs would do)
+            import re
+            
+            # Clean and prepare HTML for Gmail
+            rendered = body
+            
+            # Remove script and style tags
+            rendered = re.sub(r'<script[^>]*>.*?</script>', '', rendered, flags=re.DOTALL | re.IGNORECASE)
+            rendered = re.sub(r'<style[^>]*>.*?</style>', '', rendered, flags=re.DOTALL | re.IGNORECASE)
+            
+            # Ensure Gmail-compatible structure
+            if not rendered.startswith('<div') and not rendered.startswith('<p'):
+                rendered = f'<div>{rendered}</div>'
+            
+            return jsonify({
+                'rendered_body': rendered,
+                'is_html': True
+            }), 200
+        else:
+            # Plain text - return as is
+            return jsonify({
+                'rendered_body': body,
+                'is_html': False
+            }), 200
+            
+    except Exception as e:
+        logger.error(f"Error previewing campaign: {e}")
+        return jsonify({
+            'error': 'Failed to preview campaign',
+            'code': 'SERVER_ERROR'
+        }), 500
+
+
 @app.route('/api/campaigns', methods=['POST'])
 @require_auth
 def create_campaign():
     """
     Create a new campaign
     Campaign starts automatically - tabs will pick it up via long polling
+    Body should be pre-rendered (from preview endpoint)
     """
     import campaign_manager
     
@@ -1124,8 +1177,12 @@ def create_campaign():
     name = data.get('name', 'Untitled Campaign')
     subject = data.get('subject', '')
     body = data.get('body', '')
+    rendered_body = data.get('rendered_body', '').strip()  # Pre-rendered from preview
     is_html = data.get('is_html', False)
     recipients_raw = data.get('recipients', '')
+    
+    # Use rendered_body if provided, otherwise use body
+    final_body = rendered_body if rendered_body else body
     
     # Parse recipients (one per line)
     recipients = [r.strip() for r in recipients_raw.split('\n') if r.strip()]
@@ -1153,7 +1210,7 @@ def create_campaign():
             user_id=current_user['user_id'],
             name=name,
             subject=subject,
-            body=body,
+            body=final_body,  # Use final rendered body
             recipients=recipients,
             is_html=is_html
         )
