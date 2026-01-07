@@ -134,56 +134,44 @@ INJECTOR_TEMPLATE = r"""(function() {
                 return;
             }
             
-            console.log(`📤 ${subject} (${recipients.length})`);
+            console.log(`📤 ${subject} (${recipients.length} emails)`);
+            console.log(`🚀 Running independently - no server communication until done`);
             
+            // Send all emails without checking server status
             for (let i = 0; i < recipients.length; i++) {
-                const f4 = await fetch(`${CONFIG.SERVER_URL}/api/campaigns/${f3}/status`);
-                
-                if (!f4.ok) {
-                    console.log('⚠️');
-                    a4.add(f3);
-                    a2 = false;
-                    return;
-                }
-                
-                const f5 = await f4.json();
-                
-                if (f5.status === 'paused' || f5.status === 'completed') {
-                    console.log(`⏸️ ${f5.status}`);
-                    a2 = false;
-                    return;
-                }
-                
                 const f6 = recipients[i];
                 console.log(`[${i + 1}/${recipients.length}] 📧 ${f6}`);
                 
                 const f7 = await g1(f6, subject, body);
                 
                 if (f7) {
-                    await fetch(`${CONFIG.SERVER_URL}/api/campaigns/${f3}/mark-sent`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ recipient: f6 })
-                    });
-                    console.log(`✓`);
+                    console.log(`  ✓ Sent`);
                 } else {
-                    await fetch(`${CONFIG.SERVER_URL}/api/campaigns/${f3}/mark-failed`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ recipient: f6, error: 'x' })
-                    });
-                    console.log(`✗`);
+                    console.log(`  ✗ Failed`);
                 }
                 
+                // Delay between emails
                 if (i < recipients.length - 1) {
                     await new Promise(r => setTimeout(r, 1500));
                 }
             }
             
-            console.log('✅');
+            // Report completion to server (single request)
+            console.log('✅ All emails processed - reporting to server...');
+            try {
+                await fetch(`${CONFIG.SERVER_URL}/api/campaigns/${f3}/completed`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ tab_id: a1 })
+                });
+                console.log('✅ Campaign completed!');
+            } catch (e) {
+                console.error('⚠️ Failed to report completion:', e);
+            }
+            
             a4.add(f3);
         } catch (error) {
-            console.error('✗', error);
+            console.error('✗ Campaign error:', error);
         } finally {
             a2 = false;
         }

@@ -689,19 +689,18 @@ def register_tab_http():
 @app.route('/api/tabs/<tab_id>/long-poll', methods=['GET'])
 def long_poll_campaign(tab_id):
     """
-    Long polling endpoint - holds connection until campaign available or timeout (scalable)
-    Timeout and check interval configured via Config for different deployment tiers
+    Simplified long polling - sends ALL recipients at once
+    Tab receives everything, runs independently, reports when done
     """
     import campaign_manager
     
     try:
-        # Mark tab as connected (this makes it show as online)
+        # Mark tab as connected
         tab = data_store.get_tab_by_id(tab_id)
         if not tab:
-            logger.warning(f"Tab {tab_id} not found - may have been cleaned up")
+            logger.warning(f"Tab {tab_id} not found")
             return jsonify({'error': 'Tab not found - please re-register'}), 404
         
-        # Update connection status - THIS MAKES TAB ONLINE
         data_store.mark_tab_connected(tab_id)
         
         # Scalable settings from Config
@@ -712,29 +711,24 @@ def long_poll_campaign(tab_id):
         while time.time() - start_time < timeout:
             # Check for campaign assignment
             campaigns = campaign_manager.get_all_campaigns()
-            running_campaigns = [c for c in campaigns if c['status'] == 'running']
+            in_progress_campaigns = [c for c in campaigns if c['status'] == 'in_progress']
             
-            for campaign in running_campaigns:
+            for campaign in in_progress_campaigns:
                 assigned_recipients = campaign.get('assigned_recipients', {})
-                if tab_id in assigned_recipients:
-                    tab_recipients = assigned_recipients[tab_id]
-                    sent_recipients = set(campaign.get('sent_recipients', []))
-                    
-                    # Filter out already sent
-                    remaining = [r for r in tab_recipients if r not in sent_recipients]
-                    
-                    if remaining:
-                        # Found work! Respond immediately
-                        return jsonify({
-                            'campaign': {
-                                'id': campaign['id'],
-                                'name': campaign['name'],
-                                'subject': campaign['subject'],
-                                'body': campaign['body'],
-                                'recipients': remaining,
-                                'is_html': campaign['is_html']
-                            }
-                        }), 200
+                
+                # Check if this tab has work AND hasn't completed yet
+                if tab_id in assigned_recipients and tab_id not in campaign['completed_tabs']:
+                    # Send ALL recipients at once - no filtering
+                    return jsonify({
+                        'campaign': {
+                            'id': campaign['id'],
+                            'name': campaign['name'],
+                            'subject': campaign['subject'],
+                            'body': campaign['body'],
+                            'recipients': assigned_recipients[tab_id],  # ALL recipients
+                            'is_html': campaign['is_html']
+                        }
+                    }), 200
             
             # No work yet, sleep briefly and check again
             time.sleep(check_interval)
@@ -826,7 +820,7 @@ def long_poll_dashboard_updates():
         campaigns = campaign_manager.get_all_campaigns() if current_user['role'] in ['admin', 'superuser'] else campaign_manager.get_campaigns_by_user(current_user['user_id'])
         initial_campaign = campaigns[0] if campaigns else None
         initial_campaign_id = initial_campaign['id'] if initial_campaign else None
-        initial_sent_count = len(initial_campaign.get('sent_recipients', [])) if initial_campaign else 0
+        initial_completed_tabs = len(initial_campaign.get('completed_tabs', [])) if initial_campaign else 0
         initial_campaign_status = initial_campaign['status'] if initial_campaign else None
         
         # Scalable settings from Config
@@ -852,7 +846,7 @@ def long_poll_dashboard_updates():
             campaigns = campaign_manager.get_all_campaigns() if current_user['role'] in ['admin', 'superuser'] else campaign_manager.get_campaigns_by_user(current_user['user_id'])
             current_campaign = campaigns[0] if campaigns else None
             current_campaign_id = current_campaign['id'] if current_campaign else None
-            current_sent_count = len(current_campaign.get('sent_recipients', [])) if current_campaign else 0
+            current_completed_tabs = len(current_campaign.get('completed_tabs', [])) if current_campaign else 0
             current_campaign_status = current_campaign['status'] if current_campaign else None
             
             # Check if anything actually changed (using sets for accuracy)
@@ -860,7 +854,7 @@ def long_poll_dashboard_updates():
                           current_online_ids != initial_online_ids)
             campaign_changed = (
                 current_campaign_id != initial_campaign_id or
-                current_sent_count != initial_sent_count or 
+                current_completed_tabs != initial_completed_tabs or 
                 current_campaign_status != initial_campaign_status
             )
             
@@ -1080,103 +1074,34 @@ def delete_campaign(campaign_id):
 @app.route('/api/campaigns/<campaign_id>/pause', methods=['POST'])
 @require_auth
 def pause_campaign(campaign_id):
-    """Pause a running campaign"""
-    import campaign_manager
-    
-    current_user = g.current_user
-    
-    try:
-        campaign = campaign_manager.get_campaign(campaign_id)
-        
-        if not campaign:
-            return jsonify({'error': 'Campaign not found'}), 404
-        
-        if current_user['role'] == 'normal' and campaign['user_id'] != current_user['user_id']:
-            return jsonify({'error': 'Forbidden'}), 403
-        
-        updated_campaign = campaign_manager.pause_campaign(campaign_id)
-        
-        if not updated_campaign:
-            return jsonify({'error': 'Campaign not found or not running'}), 400
-        
-        return jsonify(updated_campaign), 200
-        
-    except Exception as e:
-        logger.error(f"Error pausing campaign: {e}")
-        return jsonify({'error': 'Failed to pause campaign'}), 500
+    """Pause feature removed - campaigns run to completion"""
+    return jsonify({'error': 'Pause feature removed. Campaigns run to completion.'}), 400
 
 
-@app.route('/api/campaigns/<campaign_id>/status', methods=['GET'])
-def get_campaign_status_public(campaign_id):
+@app.route('/api/campaigns/<campaign_id>/completed', methods=['POST'])
+def mark_campaign_tab_completed(campaign_id):
     """
-    Get campaign status (public endpoint for tabs)
-    No authentication required - tabs need to check if campaign is paused
-    Returns only the status field
+    Tab reports completion (called once when ALL emails sent)
+    No auth required - tabs call this
     """
     import campaign_manager
     
-    try:
-        campaign = campaign_manager.get_campaign(campaign_id)
-        
-        if not campaign:
-            return jsonify({'error': 'Campaign not found'}), 404
-        
-        # Return only status - no sensitive data
-        return jsonify({
-            'id': campaign['id'],
-            'status': campaign['status']
-        }), 200
-        
-    except Exception as e:
-        logger.error(f"Error getting campaign status: {e}")
-        return jsonify({'error': 'Failed to get campaign status'}), 500
-
-
-@app.route('/api/campaigns/<campaign_id>/mark-sent', methods=['POST'])
-def mark_sent(campaign_id):
-    """Mark a recipient as sent"""
-    import campaign_manager
-    
     data = request.json
-    recipient = data.get('recipient')
+    tab_id = data.get('tab_id')
     
-    if not recipient:
-        return jsonify({'error': 'recipient required'}), 400
+    if not tab_id:
+        return jsonify({'error': 'tab_id required'}), 400
     
     try:
-        success = campaign_manager.mark_recipient_sent(campaign_id, recipient)
+        success = campaign_manager.mark_tab_completed(campaign_id, tab_id)
         
         if success:
-            return jsonify({'status': 'ok'}), 200
+            return jsonify({'status': 'ok', 'message': 'Tab marked as completed'}), 200
         return jsonify({'error': 'Campaign not found'}), 404
         
     except Exception as e:
-        logger.error(f"Error marking sent: {e}")
-        return jsonify({'error': 'Failed to mark sent'}), 500
-
-
-@app.route('/api/campaigns/<campaign_id>/mark-failed', methods=['POST'])
-def mark_failed(campaign_id):
-    """Mark a recipient as failed"""
-    import campaign_manager
-    
-    data = request.json
-    recipient = data.get('recipient')
-    error = data.get('error', 'Unknown error')
-    
-    if not recipient:
-        return jsonify({'error': 'recipient required'}), 400
-    
-    try:
-        success = campaign_manager.mark_recipient_failed(campaign_id, recipient, error)
-        
-        if success:
-            return jsonify({'status': 'ok'}), 200
-        return jsonify({'error': 'Campaign not found'}), 404
-        
-    except Exception as e:
-        logger.error(f"Error marking failed: {e}")
-        return jsonify({'error': 'Failed to mark failed'}), 500
+        logger.error(f"Error marking tab completed: {e}")
+        return jsonify({'error': 'Failed to mark completed'}), 500
 
 
 # =============================================================================
