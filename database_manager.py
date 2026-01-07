@@ -133,15 +133,13 @@ def execute_query(query: str, params: Optional[Tuple] = None, fetch_one: bool = 
     Returns:
         List of dictionaries (or single dict if fetch_one=True)
     """
-    max_retries = 3
-    last_exception = None
+    from common_utils import retry_on_connection_error
     
-    for attempt in range(max_retries):
+    def _execute():
         conn = None
         try:
             conn = get_connection()
             cursor = conn.cursor(cursor_factory=extras.RealDictCursor)
-            
             cursor.execute(query, params)
             
             if fetch_one:
@@ -150,46 +148,14 @@ def execute_query(query: str, params: Optional[Tuple] = None, fetch_one: bool = 
             else:
                 results = cursor.fetchall()
                 return [dict(row) for row in results]
-            
-        except (psycopg2.OperationalError, psycopg2.InterfaceError) as e:
-            last_exception = e
-            error_msg = str(e).lower()
-            
-            # Check if it's a connection issue
-            if 'ssl' in error_msg or 'connection' in error_msg or 'closed' in error_msg:
-                logger.warning(f"Connection lost (attempt {attempt + 1}/{max_retries}): {e}")
-                
-                # Close the bad connection
-                if conn:
-                    try:
-                        conn.close()
-                    except:
-                        pass
-                
-                # If not last attempt, wait and retry
-                if attempt < max_retries - 1:
-                    time.sleep(0.5 * (attempt + 1))  # Exponential backoff
-                    continue
-            
-            # If not a connection issue or last attempt, raise
-            logger.error(f"Query execution failed: {e}")
-            logger.error(f"Query: {query}")
-            logger.error(f"Params: {params}")
-            raise
-            
         except Exception as e:
-            logger.error(f"Query execution failed: {e}")
-            logger.error(f"Query: {query}")
-            logger.error(f"Params: {params}")
+            logger.error(f"Query failed: {e} | Query: {query} | Params: {params}")
             raise
         finally:
             if conn:
                 return_connection(conn)
     
-    # If we exhausted all retries
-    if last_exception:
-        logger.error(f"Query failed after {max_retries} attempts")
-        raise last_exception
+    return retry_on_connection_error(_execute)
 
 
 def execute_update(query: str, params: Optional[Tuple] = None, return_id: bool = False) -> Any:
@@ -204,73 +170,31 @@ def execute_update(query: str, params: Optional[Tuple] = None, return_id: bool =
     Returns:
         Number of affected rows, or inserted ID if return_id=True
     """
-    max_retries = 3
-    last_exception = None
+    from common_utils import retry_on_connection_error
     
-    for attempt in range(max_retries):
+    def _execute():
         conn = None
         try:
             conn = get_connection()
             cursor = conn.cursor()
-            
             cursor.execute(query, params)
             conn.commit()
             
             if return_id:
-                # For INSERT with RETURNING clause
                 result = cursor.fetchone()
                 return result[0] if result else None
             else:
                 return cursor.rowcount
-            
-        except (psycopg2.OperationalError, psycopg2.InterfaceError) as e:
-            last_exception = e
-            error_msg = str(e).lower()
-            
-            # Rollback on any error
-            if conn:
-                try:
-                    conn.rollback()
-                except:
-                    pass
-            
-            # Check if it's a connection issue
-            if 'ssl' in error_msg or 'connection' in error_msg or 'closed' in error_msg:
-                logger.warning(f"Connection lost (attempt {attempt + 1}/{max_retries}): {e}")
-                
-                # Close the bad connection
-                if conn:
-                    try:
-                        conn.close()
-                    except:
-                        pass
-                
-                # If not last attempt, wait and retry
-                if attempt < max_retries - 1:
-                    time.sleep(0.5 * (attempt + 1))  # Exponential backoff
-                    continue
-            
-            # If not a connection issue or last attempt, raise
-            logger.error(f"Update execution failed: {e}")
-            logger.error(f"Query: {query}")
-            logger.error(f"Params: {params}")
-            raise
-            
         except Exception as e:
             if conn:
                 conn.rollback()
-            logger.error(f"Update execution failed: {e}")
-            logger.error(f"Query: {query}")
-            logger.error(f"Params: {params}")
+            logger.error(f"Update failed: {e} | Query: {query} | Params: {params}")
             raise
         finally:
             if conn:
                 return_connection(conn)
     
-    # If we exhausted all retries
-    if last_exception:
-        logger.error(f"Update failed after {max_retries} attempts")
-        raise last_exception
+    return retry_on_connection_error(_execute)
 
 
 def execute_transaction(queries: List[Tuple[str, Optional[Tuple]]]) -> bool:

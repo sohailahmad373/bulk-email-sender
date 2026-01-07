@@ -139,6 +139,26 @@ def get_all_users(role_filter: Optional[str] = None) -> List[Dict]:
         return db.execute_query(query)
 
 
+def _get_user_or_raise(user_id: str) -> Dict:
+    """
+    Get user by ID or raise ValueError if not found
+    Helper to eliminate duplicate user existence checks
+    
+    Args:
+        user_id: User's UUID
+        
+    Returns:
+        User dictionary
+        
+    Raises:
+        ValueError: If user not found
+    """
+    user = get_user_by_id(user_id)
+    if not user:
+        raise ValueError(f"User not found: {user_id}")
+    return user
+
+
 def deactivate_user(user_id: str) -> bool:
     """
     Deactivate a user account
@@ -150,17 +170,12 @@ def deactivate_user(user_id: str) -> bool:
     Returns:
         True if user was deactivated
     """
-    # Check if user exists
-    user = get_user_by_id(user_id)
-    if not user:
-        raise ValueError(f"User not found: {user_id}")
+    _get_user_or_raise(user_id)  # Validate user exists
     
-    # Update user
     query = "UPDATE users SET is_active = FALSE WHERE id = %s"
     rows_affected = db.execute_update(query, (user_id,))
     
     if rows_affected > 0:
-        # Invalidate all user sessions
         auth.invalidate_all_user_sessions(user_id)
         return True
     
@@ -178,19 +193,12 @@ def reactivate_user(user_id: str) -> bool:
     Returns:
         True if user was reactivated
     """
-    # Check if user exists
-    user = get_user_by_id(user_id)
-    if not user:
-        raise ValueError(f"User not found: {user_id}")
+    _get_user_or_raise(user_id)  # Validate user exists
     
-    # Update user
     query = "UPDATE users SET is_active = TRUE WHERE id = %s"
     rows_affected = db.execute_update(query, (user_id,))
     
-    if rows_affected > 0:
-        return True
-    
-    return False
+    return rows_affected > 0
 
 
 def get_user_stats(user_id: str) -> Dict:
@@ -203,9 +211,7 @@ def get_user_stats(user_id: str) -> Dict:
     Returns:
         Dictionary with user statistics
     """
-    user = get_user_by_id(user_id)
-    if not user:
-        raise ValueError(f"User not found: {user_id}")
+    user = _get_user_or_raise(user_id)  # Validate user exists
     
     # Get tab statistics from memory
     import data_store
@@ -216,7 +222,7 @@ def get_user_stats(user_id: str) -> Dict:
     import campaign_manager
     user_campaigns = campaign_manager.get_campaigns_by_user(user_id)
     
-    active_campaigns = [c for c in user_campaigns if c['status'] == 'running']
+    active_campaigns = [c for c in user_campaigns if c['status'] == 'in_progress']
     completed_campaigns = [c for c in user_campaigns if c['status'] == 'completed']
     
     # Calculate total emails sent
@@ -249,9 +255,9 @@ def update_user(user_id: str, username: Optional[str] = None,
     Returns:
         True if user was updated
     """
-    user = get_user_by_id(user_id)
-    if not user:
-        raise ValueError(f"User not found: {user_id}")
+    from common_utils import validate_role
+    
+    user = _get_user_or_raise(user_id)  # Validate user exists
     
     updates = []
     params = []
@@ -265,9 +271,8 @@ def update_user(user_id: str, username: Optional[str] = None,
         params.append(username)
     
     if role and role != user['role']:
-        valid_roles = ['superuser', 'admin', 'normal']
-        if role not in valid_roles:
-            raise ValueError(f"Invalid role. Must be one of: {', '.join(valid_roles)}")
+        if not validate_role(role):
+            raise ValueError(f"Invalid role. Must be one of: superuser, admin, normal")
         updates.append("role = %s")
         params.append(role)
     
@@ -278,10 +283,7 @@ def update_user(user_id: str, username: Optional[str] = None,
     query = f"UPDATE users SET {', '.join(updates)} WHERE id = %s"
     rows_affected = db.execute_update(query, tuple(params))
     
-    if rows_affected > 0:
-        return True
-    
-    return False
+    return rows_affected > 0
 
 
 def change_user_password(user_id: str, new_password: str) -> bool:
@@ -295,19 +297,13 @@ def change_user_password(user_id: str, new_password: str) -> bool:
     Returns:
         True if password was changed
     """
-    user = get_user_by_id(user_id)
-    if not user:
-        raise ValueError(f"User not found: {user_id}")
+    _get_user_or_raise(user_id)  # Validate user exists
     
-    # Hash new password
     password_hash = auth.hash_password(new_password)
-    
-    # Update password
     query = "UPDATE users SET password_hash = %s WHERE id = %s"
     rows_affected = db.execute_update(query, (password_hash, user_id))
     
     if rows_affected > 0:
-        # Invalidate all user sessions to force re-login
         auth.invalidate_all_user_sessions(user_id)
         return True
     
@@ -325,9 +321,7 @@ def delete_user(user_id: str) -> bool:
     Returns:
         True if user was deleted
     """
-    user = get_user_by_id(user_id)
-    if not user:
-        raise ValueError(f"User not found: {user_id}")
+    _get_user_or_raise(user_id)  # Validate user exists
     
     # Delete user's campaigns from memory
     import campaign_manager
@@ -335,12 +329,10 @@ def delete_user(user_id: str) -> bool:
     for campaign in user_campaigns:
         campaign_manager.delete_campaign(campaign['id'])
     
-    # Delete user
     query = "DELETE FROM users WHERE id = %s"
     rows_affected = db.execute_update(query, (user_id,))
     
     if rows_affected > 0:
-        # Invalidate all user sessions
         auth.invalidate_all_user_sessions(user_id)
         return True
     
