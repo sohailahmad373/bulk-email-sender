@@ -1003,12 +1003,14 @@ def long_poll_dashboard_updates():
         else:
             initial_tabs = data_store.get_tabs_by_user(current_user['user_id'])
         
-        initial_total_count = len(initial_tabs)
-        initial_online_count = len([t for t in initial_tabs if t['status'] == 'online'])
+        # Store initial tab IDs for accurate comparison
+        initial_tab_ids = set(t['id'] for t in initial_tabs)
+        initial_online_ids = set(t['id'] for t in initial_tabs if t['status'] == 'online')
         
         # Get initial campaign state
         campaigns = campaign_manager.get_all_campaigns() if current_user['role'] in ['admin', 'superuser'] else campaign_manager.get_campaigns_by_user(current_user['user_id'])
         initial_campaign = campaigns[0] if campaigns else None
+        initial_campaign_id = initial_campaign['id'] if initial_campaign else None
         initial_sent_count = len(initial_campaign.get('sent_recipients', [])) if initial_campaign else 0
         initial_campaign_status = initial_campaign['status'] if initial_campaign else None
         
@@ -1018,7 +1020,8 @@ def long_poll_dashboard_updates():
         check_interval = Config.DASHBOARD_POLL_CHECK_INTERVAL
         
         while time.time() - start_time < timeout:
-            # No cleanup - minimal resource usage
+            # Sleep first to avoid immediate re-check
+            time.sleep(check_interval)
             
             # Check tabs
             if current_user['role'] in ['admin', 'superuser']:
@@ -1026,23 +1029,24 @@ def long_poll_dashboard_updates():
             else:
                 current_tabs = data_store.get_tabs_by_user(current_user['user_id'])
             
-            current_total_count = len(current_tabs)
-            current_online_count = len([t for t in current_tabs if t['status'] == 'online'])
+            # Compare tab IDs instead of counts (more stable)
+            current_tab_ids = set(t['id'] for t in current_tabs)
+            current_online_ids = set(t['id'] for t in current_tabs if t['status'] == 'online')
             
             # Check campaign
             campaigns = campaign_manager.get_all_campaigns() if current_user['role'] in ['admin', 'superuser'] else campaign_manager.get_campaigns_by_user(current_user['user_id'])
             current_campaign = campaigns[0] if campaigns else None
+            current_campaign_id = current_campaign['id'] if current_campaign else None
             current_sent_count = len(current_campaign.get('sent_recipients', [])) if current_campaign else 0
             current_campaign_status = current_campaign['status'] if current_campaign else None
             
-            # Check if anything changed (total count OR online count)
-            tabs_changed = (current_total_count != initial_total_count or 
-                          current_online_count != initial_online_count)
+            # Check if anything actually changed (using sets for accuracy)
+            tabs_changed = (current_tab_ids != initial_tab_ids or 
+                          current_online_ids != initial_online_ids)
             campaign_changed = (
+                current_campaign_id != initial_campaign_id or
                 current_sent_count != initial_sent_count or 
-                current_campaign_status != initial_campaign_status or
-                (initial_campaign is None and current_campaign is not None) or
-                (initial_campaign is not None and current_campaign is None)
+                current_campaign_status != initial_campaign_status
             )
             
             if tabs_changed or campaign_changed:
@@ -1053,8 +1057,6 @@ def long_poll_dashboard_updates():
                     'tabs_changed': tabs_changed,
                     'campaign_changed': campaign_changed
                 }), 200
-            
-            time.sleep(check_interval)
         
         # Timeout - return current state
         return jsonify({
