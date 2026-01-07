@@ -236,80 +236,30 @@ def init_injector_template():
             // Allow Gmail compose model to fully hydrate
             await new Promise(r => setTimeout(r, 750));  // 2x faster: 1500 -> 750
             
-            // STEP 2: Enter recipient email with retry
-            let recipientAttempt = 0;
-            while (recipientAttempt < MAX_RETRIES) {
-                recipientAttempt++;
-                
-                const g6 = document.querySelector('input[aria-label*="To"], input[name="to"]');
-                if (!g6) throw new Error('x2');
-                
-                // Focus and clear field
-                g6.focus();
-                await new Promise(r => setTimeout(r, 150));  // 2x faster: 300 -> 150
-                
-                // Direct value assignment (most reliable for recipient field)
-                g6.value = '';
-                g6.dispatchEvent(new Event('input', { bubbles: true }));
-                await new Promise(r => setTimeout(r, 100));
-                
-                // Set email directly
-                g6.value = g2;
-                g6.dispatchEvent(new Event('input', { bubbles: true }));
-                g6.dispatchEvent(new Event('change', { bubbles: true }));
-                
-                // CRITICAL: Wait and verify value actually stuck (especially for background tabs)
-                await new Promise(r => setTimeout(r, 200));
-                
-                // Check if value is correct
-                if (g6.value !== g2) {
-                    console.log(`  ⚠️ Value mismatch: expected "${g2}", got "${g6.value}"`);
-                    // Retry with longer delay
-                    g6.value = '';
-                    await new Promise(r => setTimeout(r, 100));
-                    g6.value = g2;
-                    g6.dispatchEvent(new Event('input', { bubbles: true }));
-                    g6.dispatchEvent(new Event('change', { bubbles: true }));
-                    await new Promise(r => setTimeout(r, 300));
-                    
-                    // Final check
-                    if (g6.value !== g2) {
-                        console.log(`  ⚠️ Still wrong: "${g6.value}" - continuing anyway`);
-                    }
-                }
-                
-                console.log('  ✓ Email entered: ' + g2);
-                
-                // Move focus to subject field (Gmail will auto-create chip)
-                const g8 = document.querySelector('input[name="subjectbox"], input[aria-label*="Subject"]');
-                if (g8) {
-                    g8.focus();
-                    await new Promise(r => setTimeout(r, 500));
-                    console.log('  ✓ Moved to subject field');
-                }
-                
-                // Verify chip was created (field should be empty now)
-                const g6Check = document.querySelector('input[aria-label*="To"], input[name="to"]');
-                if (g6Check && (g6Check.value === '' || g6Check.value.length === 0)) {
-                    console.log('  ✓ Recipient chip created');
-                    break;
-                } else {
-                    console.log(`  ⚠️ Chip not created (attempt ${recipientAttempt}/${MAX_RETRIES})`);
-                    
-                    // Clear field before retry
-                    if (g6Check) {
-                        g6Check.value = '';
-                        g6Check.dispatchEvent(new Event('input', { bubbles: true }));
-                        await new Promise(r => setTimeout(r, 100));
-                    }
-                    
-                    if (recipientAttempt >= MAX_RETRIES) {
-                        throw new Error('Recipient failed after ' + MAX_RETRIES + ' attempts');
-                    }
-                }
+            // STEP 2: Enter recipient email (simple, no retry)
+            const g6 = document.querySelector('input[aria-label*="To"], input[name="to"]');
+            if (!g6) throw new Error('x2');
+            
+            // Focus field
+            g6.focus();
+            await new Promise(r => setTimeout(r, 150));
+            
+            // Set email value
+            g6.value = g2;
+            g6.dispatchEvent(new Event('input', { bubbles: true }));
+            g6.dispatchEvent(new Event('change', { bubbles: true }));
+            
+            console.log('  ✓ Email entered: ' + g2);
+            
+            // Move focus to subject field (Gmail will auto-create chip)
+            await new Promise(r => setTimeout(r, 200));
+            const g8 = document.querySelector('input[name="subjectbox"], input[aria-label*="Subject"]');
+            if (g8) {
+                g8.focus();
+                await new Promise(r => setTimeout(r, 300));
             }
             
-            // STEP 4: Enter subject with retry
+            // STEP 3: Enter subject with retry
             await new Promise(r => setTimeout(r, 250));  // 2x faster: 500 -> 250
             let subjectAttempt = 0;
             while (subjectAttempt < MAX_RETRIES) {
