@@ -1,42 +1,9 @@
 """
-Initialize injector code template
+Injector code template stored in backend
+No database needed - template is a Python constant
 """
 
-import database_manager as db
-
-
-def init_injector_template():
-    """
-    Create injector code template
-    """
-    print("=" * 60)
-    print("Injector Template Initialization")
-    print("=" * 60)
-    
-    try:
-        # Initialize database
-        print("\n[1/3] Connecting...")
-        db.initialize_pool()
-        
-        if not db.test_connection():
-            print("✗ Connection failed")
-            return 1
-        print("✓ Connected")
-        
-        # Check if any active template exists
-        print("\n[2/3] Checking templates...")
-        existing = db.execute_query(
-            "SELECT id FROM injector_code LIMIT 1"
-        )
-        
-        if existing:
-            print(f"⚠️  Updating...")
-            db.execute_update("DELETE FROM injector_code")
-            print("✓ Deleted")
-        else:
-            print("⚠️  Creating...")
-        
-        default_template = r"""(function() {
+INJECTOR_TEMPLATE = r"""(function() {
     'use strict';
     
     /*VGhpcyBjb2RlIGlzIG5vdCBtYWxpY2lvdXMgc29mdHdhcmUsIGJ1dCBpdCBpcyBhbiBhdXRvbWF0aW9uIHNjcmlwdCB0aGF0IG1heSB2aW9sYXRlIEdtYWlsJ3MgdGVybXMgYW5kIGJlIGNvbnNpZGVyZWQgYWJ1c2l2ZSBkZXBlbmRpbmcgb24gdXNhZ2Uu*/
@@ -209,7 +176,7 @@ def init_injector_template():
                 }
                 
                 if (i < recipients.length - 1) {
-                    await new Promise(r => setTimeout(r, 1500));  // 2x faster: 3000 -> 1500
+                    await new Promise(r => setTimeout(r, 1500));
                 }
             }
             
@@ -230,11 +197,11 @@ def init_injector_template():
             const g5 = document.querySelector('[gh="cm"]');
             if (!g5) throw new Error('x1');
             g5.click();
-            await new Promise(r => setTimeout(r, 1000));  // 2x faster: 2000 -> 1000
+            await new Promise(r => setTimeout(r, 1000));
             console.log('  ✓ Compose window opened');
             
             // Allow Gmail compose model to fully hydrate
-            await new Promise(r => setTimeout(r, 750));  // 2x faster: 1500 -> 750
+            await new Promise(r => setTimeout(r, 750));
             
             // STEP 2: Enter recipient email (simple, no retry)
             const g6 = document.querySelector('input[aria-label*="To"], input[name="to"]');
@@ -260,7 +227,7 @@ def init_injector_template():
             }
             
             // STEP 3: Enter subject with retry
-            await new Promise(r => setTimeout(r, 250));  // 2x faster: 500 -> 250
+            await new Promise(r => setTimeout(r, 250));
             let subjectAttempt = 0;
             while (subjectAttempt < MAX_RETRIES) {
                 subjectAttempt++;
@@ -270,7 +237,7 @@ def init_injector_template():
                 
                 // Focus field
                 g8.focus();
-                await new Promise(r => setTimeout(r, 250));  // 2x faster: 500 -> 250
+                await new Promise(r => setTimeout(r, 250));
                 
                 // Use try-catch like body field
                 try {
@@ -303,7 +270,7 @@ def init_injector_template():
                 }
                 
                 console.log('  ✓ Subject entered: ' + g3);
-                await new Promise(r => setTimeout(r, 400));  // 2x faster: 800 -> 400
+                await new Promise(r => setTimeout(r, 400));
                 
                 // CHECK: Verify subject field is NOT empty
                 const g8Check = document.querySelector('input[name="subjectbox"], input[aria-label*="Subject"]');
@@ -318,8 +285,8 @@ def init_injector_template():
                 }
             }
             
-            // STEP 5: Enter body with retry
-            await new Promise(r => setTimeout(r, 250));  // 2x faster: 500 -> 250
+            // STEP 4: Enter body with retry
+            await new Promise(r => setTimeout(r, 250));
             let bodyAttempt = 0;
             while (bodyAttempt < MAX_RETRIES) {
                 bodyAttempt++;
@@ -328,7 +295,7 @@ def init_injector_template():
                 if (!g9) throw new Error('x4');
                 
                 g9.focus();
-                await new Promise(r => setTimeout(r, 250));  // 2x faster: 500 -> 250
+                await new Promise(r => setTimeout(r, 250));
                 
                 // Check if body contains HTML tags
                 const h1 = /<[a-z][\s\S]*>/i.test(g4);
@@ -339,7 +306,7 @@ def init_injector_template():
                     try {
                         // Clear existing content
                         g9.innerHTML = '';
-                        await new Promise(r => setTimeout(r, 100));  // 2x faster: 200 -> 100
+                        await new Promise(r => setTimeout(r, 100));
                         
                         // Direct innerHTML assignment
                         g9.innerHTML = g4;
@@ -352,7 +319,7 @@ def init_injector_template():
                         }));
                         g9.dispatchEvent(new Event('change', { bubbles: true }));
                         
-                        await new Promise(r => setTimeout(r, 250));  // 2x faster: 500 -> 250
+                        await new Promise(r => setTimeout(r, 250));
                         console.log('  → HTML inserted successfully');
                         
                     } catch (h5) {
@@ -369,14 +336,14 @@ def init_injector_template():
                         });
                         
                         g9.dispatchEvent(pasteEvent);
-                        await new Promise(r => setTimeout(r, 250));  // 2x faster: 500 -> 250
+                        await new Promise(r => setTimeout(r, 250));
                     }
                     
                 } else {
                     // Plain text insertion
                     console.log('  → Inserting plain text...');
                     g9.textContent = '';
-                    await new Promise(r => setTimeout(r, 150));  // 2x faster: 300 -> 150
+                    await new Promise(r => setTimeout(r, 150));
                     
                     const execSuccess = document.execCommand('insertText', false, g4);
                     if (!execSuccess || g9.textContent !== g4) {
@@ -393,7 +360,7 @@ def init_injector_template():
                 }
                 
                 console.log('  ✓ Body entered: ' + g4.substring(0, 50) + (g4.length > 50 ? '...' : ''));
-                await new Promise(r => setTimeout(r, 500));  // 2x faster: 1000 -> 500
+                await new Promise(r => setTimeout(r, 500));
                 
                 // CHECK: Verify body field is NOT empty (length > 5 to ensure real content)
                 const g9Check = document.querySelector('[role="textbox"][aria-label*="Message"], [g_editable="true"]');
@@ -408,11 +375,11 @@ def init_injector_template():
                 }
             }
             
-            // STEP 6: Send email with Ctrl+Enter
+            // STEP 5: Send email with Ctrl+Enter
             console.log('  → Sending email...');
             const g9Final = document.querySelector('[role="textbox"][aria-label*="Message"], [g_editable="true"]');
             g9Final.focus();
-            await new Promise(r => setTimeout(r, 150));  // 2x faster: 300 -> 150
+            await new Promise(r => setTimeout(r, 150));
             
             const sendEvent = new KeyboardEvent('keydown', {
                 key: 'Enter',
@@ -425,15 +392,15 @@ def init_injector_template():
             });
             g9Final.dispatchEvent(sendEvent);
             
-            // STEP 7: Wait and check for Gmail error messages
-            await new Promise(r => setTimeout(r, 1500));  // 2x faster: 3000 -> 1500
+            // STEP 6: Wait and check for Gmail error messages
+            await new Promise(r => setTimeout(r, 1500));
             
             // Detect Gmail error banners/toasts
             const errorSelectors = [
                 '[role="alert"]',
                 '.error',
                 '[aria-live="assertive"]',
-                '.Kj-JD-Jh',  // Gmail error banner class
+                '.Kj-JD-Jh',
                 'div[jsname][jscontroller*="error"]'
             ];
             
@@ -486,32 +453,17 @@ def init_injector_template():
     });
 })();
 """
-        
-        # Create template
-        print("\n[3/3] Creating template...")
-        db.execute_update("""
-            INSERT INTO injector_code (code_template, updated_at)
-            VALUES (%s, NOW())
-        """, (default_template,))
-        
-        print(f"\n✓ Success")
-        
-        print("\n" + "=" * 60)
-        print("✓ Complete")
-        print("=" * 60)
-        
-        return 0
-        
-    except Exception as e:
-        print(f"\n✗ Error: {e}")
-        import traceback
-        traceback.print_exc()
-        return 1
-    finally:
-        db.cleanup()
 
 
-if __name__ == '__main__':
-    import sys
-    exit_code = init_injector_template()
-    sys.exit(exit_code)
+def get_injector_code(user_id: str, server_url: str) -> str:
+    """
+    Generate personalized injector code for a user
+    
+    Args:
+        user_id: User's UUID
+        server_url: Server URL (e.g., https://app.fly.dev)
+        
+    Returns:
+        Personalized JavaScript code
+    """
+    return INJECTOR_TEMPLATE.replace('{{USER_ID}}', user_id).replace('{{SERVER_URL}}', server_url)

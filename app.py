@@ -628,35 +628,23 @@ def get_user_stats_endpoint(user_id):
 
 @app.route('/api/injector/code', methods=['GET'])
 @require_role('normal')
-def get_injector_code():
+def get_injector_code_endpoint():
     """
     Get personalized injector code for normal user
-    Simple script with just user_id for tab identification
+    Code stored in backend (injector_template.py), not database
     """
-    import injector_manager
-    from config import Config
+    import injector_template
     
     current_user = g.current_user
     
     try:
-        # Get active injector template
-        template_data = injector_manager.get_active_injector_template()
-        
-        if not template_data:
-            logger.error("No active injector template found")
-            return jsonify({
-                'error': 'No active injector code available',
-                'code': 'NOT_FOUND'
-            }), 404
-        
-        # Personalize the code with just user_id
         # Force HTTPS for production (Gmail requires HTTPS)
         server_url = request.host_url.rstrip('/')
         if not server_url.startswith('https://') and 'localhost' not in server_url and '127.0.0.1' not in server_url:
             server_url = server_url.replace('http://', 'https://')
         
-        personalized_code = injector_manager.personalize_injector_code(
-            template=template_data['code_template'],
+        # Generate personalized code from template
+        personalized_code = injector_template.get_injector_code(
             user_id=current_user['user_id'],
             server_url=server_url
         )
@@ -673,180 +661,7 @@ def get_injector_code():
         }), 500
 
 
-@app.route('/api/injector/template', methods=['GET'])
-@require_role('superuser')
-def get_injector_template():
-    """
-    Get current injector template (superuser only)
-    Returns the active template with metadata
-    """
-    import injector_manager
-    
-    try:
-        template_data = injector_manager.get_active_injector_template()
-        
-        if not template_data:
-            return jsonify({
-                'error': 'No active injector template found',
-                'code': 'NOT_FOUND'
-            }), 404
-        
-        return jsonify(template_data), 200
-        
-    except Exception as e:
-        logger.error(f"Error getting injector template: {e}")
-        return jsonify({
-            'error': 'Failed to retrieve injector template',
-            'code': 'SERVER_ERROR'
-        }), 500
 
-
-@app.route('/api/injector/template', methods=['PUT'])
-@require_role('superuser')
-def update_injector_template():
-    """
-    Update injector template (superuser only)
-    """
-    import injector_manager
-    
-    current_user = g.current_user
-    data = request.json
-    
-    code_template = data.get('code_template', '').strip()
-    
-    if not code_template:
-        return jsonify({
-            'error': 'code_template is required',
-            'code': 'VALIDATION_ERROR'
-        }), 400
-    
-    try:
-        # Save template
-        injector_manager.save_injector_template(code=code_template)
-        
-        return jsonify({
-            'message': 'Injector template updated successfully'
-        }), 200
-        
-    except ValueError as e:
-        return jsonify({
-            'error': str(e),
-            'code': 'VALIDATION_ERROR'
-        }), 400
-    except Exception as e:
-        logger.error(f"Error updating injector template: {e}")
-        return jsonify({
-            'error': 'Failed to update injector template',
-            'code': 'SERVER_ERROR'
-        }), 500
-
-
-@app.route('/api/injector/history', methods=['GET'])
-@require_role('superuser')
-def get_injector_history():
-    """
-    Get injector history (deprecated - no versioning)
-    Returns empty array for backward compatibility
-    """
-    return jsonify([]), 200
-
-
-@app.route('/api/injector/revoke-all-tokens', methods=['POST'])
-@require_role('superuser')
-def revoke_all_injector_tokens():
-    """
-    Deprecated - no tokens to revoke (simple user_id based system)
-    """
-    current_user = g.current_user
-    
-    return jsonify({
-        'revoked_count': 0,
-        'message': 'No tokens to revoke - system uses simple user_id identification'
-    }), 200
-
-
-# ============================================================================
-# SYSTEM SETTINGS ENDPOINTS (Superuser Only)
-# ============================================================================
-
-@app.route('/api/settings', methods=['GET'])
-@require_role('superuser')
-def get_system_settings():
-    """Get all system settings"""
-    import system_settings
-    
-    try:
-        settings = system_settings.get_all_settings()
-        return jsonify(settings), 200
-    except Exception as e:
-        logger.error(f"Error getting settings: {e}")
-        return jsonify({'error': 'Failed to get settings'}), 500
-
-
-@app.route('/api/settings/max-normal-users', methods=['GET'])
-@require_role('superuser')
-def get_max_normal_users_setting():
-    """Get maximum normal users limit"""
-    import system_settings
-    
-    try:
-        limit = system_settings.get_max_normal_users()
-        
-        # Get current count
-        count_query = "SELECT COUNT(*) as count FROM users WHERE role = 'normal' AND is_active = TRUE"
-        result = db.execute_query(count_query, fetch_one=True)
-        current_count = result['count'] if result else 0
-        
-        return jsonify({
-            'max_limit': limit,
-            'current_count': current_count,
-            'available': limit - current_count
-        }), 200
-    except Exception as e:
-        logger.error(f"Error getting max normal users: {e}")
-        return jsonify({'error': 'Failed to get setting'}), 500
-
-
-@app.route('/api/settings/max-normal-users', methods=['PUT'])
-@require_role('superuser')
-def update_max_normal_users_setting():
-    """Update maximum normal users limit"""
-    import system_settings
-    
-    data = request.json
-    new_limit = data.get('limit')
-    
-    if new_limit is None:
-        return jsonify({'error': 'limit is required'}), 400
-    
-    try:
-        new_limit = int(new_limit)
-        if new_limit < 1:
-            return jsonify({'error': 'Limit must be at least 1'}), 400
-        
-        # Check if new limit is less than current users
-        count_query = "SELECT COUNT(*) as count FROM users WHERE role = 'normal' AND is_active = TRUE"
-        result = db.execute_query(count_query, fetch_one=True)
-        current_count = result['count'] if result else 0
-        
-        if new_limit < current_count:
-            return jsonify({
-                'error': f'Cannot set limit below current user count ({current_count})'
-            }), 400
-        
-        system_settings.set_max_normal_users(new_limit)
-        
-        return jsonify({
-            'message': 'Limit updated successfully',
-            'max_limit': new_limit,
-            'current_count': current_count
-        }), 200
-        
-    except ValueError:
-        return jsonify({'error': 'Invalid limit value'}), 400
-    except Exception as e:
-        logger.error(f"Error updating max normal users: {e}")
-        return jsonify({'error': 'Failed to update setting'}), 500
 
 
 # ============================================================================
@@ -1369,7 +1184,7 @@ def mark_failed(campaign_id):
 # =============================================================================
 
 def initialize_app():
-    """Initialize database and system settings"""
+    """Initialize database connection"""
     # Initialize database connection pool (scalable via Config)
     logger.info("Initializing database connection pool...")
     db.initialize_pool()  # Uses Config.DB_POOL_MIN and Config.DB_POOL_MAX
@@ -1390,31 +1205,10 @@ def initialize_app():
         logger.error("✗ Database connection failed")
         raise Exception("Database connection failed")
     
-    # Initialize system settings (create table if needed)
-    logger.info("Initializing system settings...")
-    try:
-        import system_settings
-        
-        # Create table if it doesn't exist
-        create_table_sql = """
-        CREATE TABLE IF NOT EXISTS system_settings (
-            key VARCHAR(100) PRIMARY KEY,
-            value TEXT NOT NULL,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-        """
-        db.execute_update(create_table_sql)
-        
-        # Initialize default settings
-        system_settings.initialize_default_settings()
-        logger.info("✓ System settings initialized")
-    except Exception as e:
-        logger.warning(f"System settings initialization failed: {e}")
-        logger.info("Continuing without system settings...")
-    
     logger.info(f"Starting Flask app with Long Polling on {Config.HOST}:{Config.PORT}")
     logger.info(f"Scalability settings: DB Pool={Config.DB_POOL_MIN}-{Config.DB_POOL_MAX}, "
-                f"LongPoll={Config.LONG_POLL_TIMEOUT}s, Dashboard={'Enabled' if Config.ENABLE_DASHBOARD_LONGPOLL else 'Disabled'}")
+                f"LongPoll={Config.LONG_POLL_TIMEOUT}s, Dashboard={'Enabled' if Config.ENABLE_DASHBOARD_LONGPOLL else 'Disabled'}, "
+                f"Max Normal Users={Config.MAX_NORMAL_USERS}")
 
 
 # Initialize app when module is loaded (works with Gunicorn)

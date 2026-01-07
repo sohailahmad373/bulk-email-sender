@@ -41,6 +41,7 @@ class Config:
     # User limits (scalable)
     MAX_ACTIVE_USERS = int(os.getenv('MAX_ACTIVE_USERS', '100'))  # Free tier: 5, Paid: 100+
     MAX_CAMPAIGNS_PER_USER = int(os.getenv('MAX_CAMPAIGNS_PER_USER', '10'))  # Free tier: 1, Paid: 10+
+    MAX_NORMAL_USERS = int(os.getenv('MAX_NORMAL_USERS', '100'))  # Maximum normal users allowed (set by superadmin)
     
     # Performance settings (scalable)
     ENABLE_DASHBOARD_LONGPOLL = os.getenv('ENABLE_DASHBOARD_LONGPOLL', 'True').lower() == 'true'  # Free tier: False, Paid: True
