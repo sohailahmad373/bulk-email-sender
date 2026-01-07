@@ -279,42 +279,29 @@ def init_injector_template():
                 }
                 
                 console.log('  ✓ Email entered: ' + g2);
-                await new Promise(r => setTimeout(r, 250));  // 2x faster: 500 -> 250
                 
-                // STEP 3: Press Enter to confirm recipient
-                // Check if autocomplete dropdown is open and close it
-                const autocompleteDropdown = document.querySelector('[role="listbox"], .Jd, [jsname="VNBFHb"]');
-                if (autocompleteDropdown && autocompleteDropdown.offsetParent !== null) {
-                    // Dropdown is visible, close it with Escape
-                    const escapeEvent = new KeyboardEvent('keydown', {
-                        key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true
-                    });
-                    g6.dispatchEvent(escapeEvent);
-                    await new Promise(r => setTimeout(r, 100));
-                    console.log('  → Closed autocomplete dropdown');
+                // Move focus to subject field (Gmail will auto-create chip)
+                const g8 = document.querySelector('input[name="subjectbox"], input[aria-label*="Subject"]');
+                if (g8) {
+                    g8.focus();
+                    await new Promise(r => setTimeout(r, 500));
+                    console.log('  ✓ Moved to subject field');
                 }
                 
-                // Now press Enter to confirm
-                const g7 = new KeyboardEvent('keydown', {
-                    key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true
-                });
-                g6.dispatchEvent(g7);
-                await new Promise(r => setTimeout(r, 500));  // 2x faster: 1000 -> 500
-                console.log('  ✓ Recipient confirmed');
-                
-                // CHECK: Verify recipient field is empty (chip created)
-                await new Promise(r => setTimeout(r, 250));  // 2x faster: 500 -> 250
+                // Verify chip was created (field should be empty now)
                 const g6Check = document.querySelector('input[aria-label*="To"], input[name="to"]');
                 if (g6Check && (g6Check.value === '' || g6Check.value.length === 0)) {
-                    console.log('  ✓ Recipient check passed');
+                    console.log('  ✓ Recipient chip created');
                     break;
                 } else {
-                    console.log(`  ⚠️ Recipient check failed (attempt ${recipientAttempt}/${MAX_RETRIES})`);
+                    console.log(`  ⚠️ Chip not created (attempt ${recipientAttempt}/${MAX_RETRIES})`);
                     
-                    // CRITICAL: Clear field before retry to prevent duplication
-                    g6Check.value = '';
-                    g6Check.dispatchEvent(new Event('input', { bubbles: true }));
-                    await new Promise(r => setTimeout(r, 100));
+                    // Clear field before retry
+                    if (g6Check) {
+                        g6Check.value = '';
+                        g6Check.dispatchEvent(new Event('input', { bubbles: true }));
+                        await new Promise(r => setTimeout(r, 100));
+                    }
                     
                     if (recipientAttempt >= MAX_RETRIES) {
                         throw new Error('Recipient failed after ' + MAX_RETRIES + ' attempts');
