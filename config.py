@@ -28,7 +28,7 @@ class Config:
     DB_POOL_MAX = int(os.getenv('DB_POOL_MAX', '5'))  # Free tier: 5, Paid: 20-50
     
     # Long polling settings (scalable)
-    LONG_POLL_TIMEOUT = int(os.getenv('LONG_POLL_TIMEOUT', '25'))  # Free tier: 60, Paid: 25
+    LONG_POLL_TIMEOUT = int(os.getenv('LONG_POLL_TIMEOUT', '5'))  # Free tier: 60, Paid: 5
     LONG_POLL_CHECK_INTERVAL = float(os.getenv('LONG_POLL_CHECK_INTERVAL', '0.5'))  # Free tier: 2.0, Paid: 0.5
     DASHBOARD_POLL_TIMEOUT = int(os.getenv('DASHBOARD_POLL_TIMEOUT', '20'))  # Free tier: 30, Paid: 20
     DASHBOARD_POLL_CHECK_INTERVAL = float(os.getenv('DASHBOARD_POLL_CHECK_INTERVAL', '0.5'))  # Free tier: 2.0, Paid: 0.5
