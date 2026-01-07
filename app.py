@@ -959,7 +959,8 @@ def create_campaign():
     
     name = data.get('name', 'Untitled Campaign')
     subject = data.get('subject', '')
-    body = data.get('body', '')  # Use body directly, no duplication
+    # Use rendered_body if provided, otherwise use body
+    body = data.get('rendered_body') or data.get('body', '')
     is_html = data.get('is_html', False)
     recipients_raw = data.get('recipients', '')
     
@@ -977,7 +978,7 @@ def create_campaign():
             user_id=current_user['user_id'],
             name=name,
             subject=subject,
-            body=body,  # Use body directly
+            body=body,
             recipients=recipients,
             is_html=is_html
         )

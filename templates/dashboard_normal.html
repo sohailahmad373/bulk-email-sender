@@ -330,9 +330,10 @@
             
             // Update status badge
             const statusBadge = document.getElementById('campaignStatus');
-            statusBadge.textContent = c.status;
+            const displayStatus = c.status === 'in_progress' ? 'running' : c.status;
+            statusBadge.textContent = displayStatus;
             statusBadge.className = 'status-badge';
-            if (c.status === 'running') statusBadge.className += ' status-running';
+            if (c.status === 'in_progress' || c.status === 'running') statusBadge.className += ' status-running';
             else if (c.status === 'paused') statusBadge.className += ' status-paused';
             else if (c.status === 'completed') statusBadge.className += ' status-completed';
             
@@ -341,14 +342,14 @@
             document.getElementById('progressBar').style.width = `${progress}%`;
             
             const progressStatusBadge = document.getElementById('statusBadge');
-            progressStatusBadge.textContent = c.status;
-            progressStatusBadge.className = `status-badge status-${c.status}`;
+            progressStatusBadge.textContent = displayStatus;
+            progressStatusBadge.className = `status-badge status-${displayStatus}`;
             
             // Show appropriate buttons based on status
             const resumeBtn = document.getElementById('resumeBtn');
             const pauseBtn = document.getElementById('pauseBtn');
             
-            if (c.status === 'running') {
+            if (c.status === 'in_progress' || c.status === 'running') {
                 resumeBtn.classList.add('hidden');
                 pauseBtn.classList.remove('hidden');
                 document.getElementById('progress').classList.remove('hidden');

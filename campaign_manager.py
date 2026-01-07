@@ -88,12 +88,16 @@ def create_campaign(user_id: str, name: str, subject: str, body: str,
                 'subject': subject,
                 'body': body,
                 'is_html': is_html,
+                'recipients': recipients,  # Keep for frontend compatibility
                 'total_recipients': len(recipients),
                 'assigned_recipients': assigned,  # Full recipient lists for tabs
                 'assigned_tabs': assigned_counts,  # Just counts for display
                 'completed_tabs': [],
+                'sent_recipients': [],  # Empty - for frontend compatibility only
+                'failed_recipients': {},  # Empty - for frontend compatibility only
                 'status': 'in_progress',
                 'created_at': now,
+                'started_at': now,  # For frontend compatibility
                 'completed_at': None
             }
             
