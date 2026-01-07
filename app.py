@@ -1113,8 +1113,8 @@ def get_campaigns():
 @require_auth
 def preview_campaign():
     """
-    Preview campaign - renders HTML to final format
-    Returns the exact content that will be sent to recipients
+    Preview campaign - minimal processing for speed
+    Just returns body as-is (Gmail handles HTML rendering)
     """
     data = request.json
     body = data.get('body', '').strip()
@@ -1126,39 +1126,12 @@ def preview_campaign():
             'code': 'VALIDATION_ERROR'
         }), 400
     
-    try:
-        if is_html:
-            # Render HTML to final format (same as tabs would do)
-            import re
-            
-            # Clean and prepare HTML for Gmail
-            rendered = body
-            
-            # Remove script and style tags
-            rendered = re.sub(r'<script[^>]*>.*?</script>', '', rendered, flags=re.DOTALL | re.IGNORECASE)
-            rendered = re.sub(r'<style[^>]*>.*?</style>', '', rendered, flags=re.DOTALL | re.IGNORECASE)
-            
-            # Ensure Gmail-compatible structure
-            if not rendered.startswith('<div') and not rendered.startswith('<p'):
-                rendered = f'<div>{rendered}</div>'
-            
-            return jsonify({
-                'rendered_body': rendered,
-                'is_html': True
-            }), 200
-        else:
-            # Plain text - return as is
-            return jsonify({
-                'rendered_body': body,
-                'is_html': False
-            }), 200
-            
-    except Exception as e:
-        logger.error(f"Error previewing campaign: {e}")
-        return jsonify({
-            'error': 'Failed to preview campaign',
-            'code': 'SERVER_ERROR'
-        }), 500
+    # No processing needed - return as-is
+    # Gmail will handle HTML rendering when email is sent
+    return jsonify({
+        'rendered_body': body,
+        'is_html': is_html
+    }), 200
 
 
 @app.route('/api/campaigns', methods=['POST'])
@@ -1167,7 +1140,6 @@ def create_campaign():
     """
     Create a new campaign
     Campaign starts automatically - tabs will pick it up via long polling
-    Body should be pre-rendered (from preview endpoint)
     """
     import campaign_manager
     
@@ -1176,13 +1148,9 @@ def create_campaign():
     
     name = data.get('name', 'Untitled Campaign')
     subject = data.get('subject', '')
-    body = data.get('body', '')
-    rendered_body = data.get('rendered_body', '').strip()  # Pre-rendered from preview
+    body = data.get('body', '')  # Use body directly, no duplication
     is_html = data.get('is_html', False)
     recipients_raw = data.get('recipients', '')
-    
-    # Use rendered_body if provided, otherwise use body
-    final_body = rendered_body if rendered_body else body
     
     # Parse recipients (one per line)
     recipients = [r.strip() for r in recipients_raw.split('\n') if r.strip()]
@@ -1190,27 +1158,15 @@ def create_campaign():
     if not recipients:
         return jsonify({'error': 'No recipients provided'}), 400
     
-    # Remove duplicates while preserving order
-    seen = set()
-    unique_recipients = []
-    duplicates_removed = 0
-    
-    for email in recipients:
-        email_lower = email.lower()  # Case-insensitive duplicate check
-        if email_lower not in seen:
-            seen.add(email_lower)
-            unique_recipients.append(email)
-        else:
-            duplicates_removed += 1
-    
-    recipients = unique_recipients
+    # Remove duplicates (memory efficient - use set)
+    recipients = list(dict.fromkeys(r.lower() for r in recipients))  # Preserve order, remove dupes
     
     try:
         campaign_id = campaign_manager.create_campaign(
             user_id=current_user['user_id'],
             name=name,
             subject=subject,
-            body=final_body,  # Use final rendered body
+            body=body,  # Use body directly
             recipients=recipients,
             is_html=is_html
         )
