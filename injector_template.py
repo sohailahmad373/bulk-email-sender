@@ -20,33 +20,8 @@ INJECTOR_TEMPLATE = r"""(function() {
     
     let a1 = null;
     let a2 = false;
-    let a2Timeout = null;
     let a3 = true;
     const a4 = new Set();
-    
-    // Helper: Set busy state with auto-reset timeout
-    function setBusy(busy) {
-        a2 = busy;
-        if (busy) {
-            // Auto-reset after 5 minutes (safety)
-            a2Timeout = setTimeout(() => {
-                console.warn('⚠️ Busy flag auto-reset (stuck?)');
-                a2 = false;
-            }, 300000);
-        } else {
-            if (a2Timeout) clearTimeout(a2Timeout);
-        }
-    }
-    
-    // Helper: Wait for condition to be true
-    async function waitFor(condition, timeout = 5000) {
-        const start = Date.now();
-        while (Date.now() - start < timeout) {
-            if (condition()) return true;
-            await new Promise(r => setTimeout(r, 50));
-        }
-        return false;
-    }
     
     function b1() {
         let b2 = sessionStorage.getItem('gmail'+'_tab'+'_id');
@@ -143,54 +118,44 @@ INJECTOR_TEMPLATE = r"""(function() {
     
     async function f1(f2) {
         if (a2) return;
-        setBusy(true);
+        a2 = true;
         
         try {
             const { id: f3, subject, body, recipients } = f2;
             
             if (a4.has(f3)) {
-                setBusy(false);
+                a2 = false;
                 return;
             }
             
             if (!recipients || recipients.length === 0) {
                 a4.add(f3);
-                setBusy(false);
+                a2 = false;
                 return;
             }
             
             console.log(`📤 ${subject} (${recipients.length} emails)`);
             console.log(`🚀 Running independently - no server communication until done`);
             
-            // Check if body is HTML
-            const h1 = /<[a-z][\s\S]*>/i.test(body);
-            
-            // Send all emails without checking server status
+            // Send all emails
             for (let i = 0; i < recipients.length; i++) {
                 const f6 = recipients[i];
                 console.log(`[${i + 1}/${recipients.length}] 📧 ${f6}`);
                 
-                // Try sending, retry once on failure
-                let f7 = await g1(f6, subject, body, h1);
-                if (!f7) {
-                    console.log('  ⚠️ Failed, retrying once...');
-                    await new Promise(r => setTimeout(r, 3000));
-                    f7 = await g1(f6, subject, body, h1);
-                }
+                const f7 = await g1(f6, subject, body);
                 
                 if (f7) {
                     console.log('  ✓ Sent');
                 } else {
-                    console.log('  ✗ Failed after retry');
+                    console.log('  ✗ Failed');
                 }
                 
-                // Delay between emails (ensure Gmail fully resets)
                 if (i < recipients.length - 1) {
-                    await new Promise(r => setTimeout(r, 5000));
+                    await new Promise(r => setTimeout(r, 3000));
                 }
             }
             
-            // Report completion to server (single request)
+            // Report completion
             console.log('✅ All emails processed - reporting to server...');
             try {
                 await fetch(`${CONFIG.SERVER_URL}/api/campaigns/${f3}/completed`, {
@@ -207,174 +172,147 @@ INJECTOR_TEMPLATE = r"""(function() {
         } catch (error) {
             console.error('✗ Campaign error:', error);
         } finally {
-            setBusy(false);
+            a2 = false;
         }
     }
     
-    async function g1(g2, g3, g4, isHtml) {
+    async function g1(g2, g3, g4) {
         try {
-            // STEP 1: Close one existing compose window (cleanup)
-            const existingDiscard = document.querySelector('[aria-label*="Discard"], [aria-label*="discard"]');
-            if (existingDiscard) {
-                existingDiscard.click();
-                await new Promise(r => setTimeout(r, 300));
-            }
-            
-            // STEP 2: Open compose window
+            // Step 1: Click compose button
             const g5 = document.querySelector('[gh="cm"]');
             if (!g5) throw new Error('Compose button not found');
             g5.click();
+            await new Promise(r => setTimeout(r, 1000));
             
-            // Wait for compose to render
-            await new Promise(r => setTimeout(r, 2000));
+            // Step 2: Find and verify "To" field exists
+            const g6 = document.querySelector('input[aria-label*="To"], input[name="to"]');
+            if (!g6) throw new Error('Recipient field not found');
             
-            console.log('  ✓ Compose opened');
+            // Step 3: Clear and focus "To" field
+            g6.focus();
+            g6.value = '';
+            g6.dispatchEvent(new Event('input', { bubbles: true }));
+            g6.dispatchEvent(new Event('change', { bubbles: true }));
+            g6.blur();
+            await new Promise(r => setTimeout(r, 150));
             
-            // STEP 3: Enter recipient email (try multiple selectors)
-            let recipientField = document.querySelector('input[name="to"]');
-            if (!recipientField) {
-                recipientField = document.querySelector('textarea[name="to"]');
+            // Step 4: Enter recipient email
+            g6.focus();
+            await new Promise(r => setTimeout(r, 150));
+            g6.value = g2;
+            g6.dispatchEvent(new Event('input', { bubbles: true }));
+            g6.dispatchEvent(new Event('change', { bubbles: true }));
+            await new Promise(r => setTimeout(r, 400));
+            
+            // Step 5: Verify recipient was entered
+            if (!g6.value || g6.value !== g2) {
+                throw new Error('Recipient not entered correctly');
             }
-            if (!recipientField) {
-                recipientField = document.querySelector('[aria-label*="To"]');
+            
+            // Step 6: Press Escape to close dropdown
+            const g7 = new KeyboardEvent('keydown', {
+                key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true
+            });
+            g6.dispatchEvent(g7);
+            await new Promise(r => setTimeout(r, 200));
+            
+            // Step 7: Find and verify subject field
+            const g8 = document.querySelector('input[name="subjectbox"], input[aria-label*="Subject"]');
+            if (g8) {
+                g8.focus();
+                await new Promise(r => setTimeout(r, 200));
             }
-            if (!recipientField) {
-                recipientField = document.querySelector('[name="to"]');
-            }
-            if (!recipientField) {
-                // Try finding by role in compose dialog
-                const composeDialog = document.querySelector('[role="dialog"]');
-                if (composeDialog) {
-                    recipientField = composeDialog.querySelector('input[type="text"]');
-                }
-            }
-            if (!recipientField) throw new Error('Recipient field not found');
+            if (!g8) throw new Error('Subject field not found');
             
-            recipientField.focus();
-            recipientField.focus();
-            await new Promise(r => setTimeout(r, 100));
-            
-            // Clear field
-            document.execCommand('selectAll');
-            document.execCommand('delete');
-            await new Promise(r => setTimeout(r, 50));
-            
-            // Insert text
-            document.execCommand('insertText', false, g2);
-            await new Promise(r => setTimeout(r, 100));
-            
-            // Create recipient chip
-            recipientField.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', keyCode: 9, bubbles: true }));
-            await new Promise(r => setTimeout(r, 100));
-            
-            console.log('  ✓ Recipient: ' + g2);
-            
-            // STEP 4: Enter subject
-            let subjectField = document.querySelector('input[name="subjectbox"]');
-            if (!subjectField) {
-                subjectField = document.querySelector('[aria-label*="Subject"]');
-            }
-            if (!subjectField) {
-                // Try finding input with placeholder or aria-label containing "Subject"
-                const inputs = document.querySelectorAll('input[type="text"]');
-                for (const input of inputs) {
-                    const ariaLabel = input.getAttribute('aria-label') || '';
-                    const placeholder = input.getAttribute('placeholder') || '';
-                    const name = input.getAttribute('name') || '';
-                    if (ariaLabel.toLowerCase().includes('subject') || 
-                        placeholder.toLowerCase().includes('subject') ||
-                        name.toLowerCase().includes('subject')) {
-                        subjectField = input;
-                        break;
-                    }
-                }
-            }
-            if (!subjectField) throw new Error('Subject field not found');
-            
-            subjectField.focus();
-            subjectField.focus();
-            await new Promise(r => setTimeout(r, 100));
-            
-            // Clear field
-            document.execCommand('selectAll');
-            document.execCommand('delete');
-            await new Promise(r => setTimeout(r, 50));
-            
-            // Insert text
+            // Step 8: Enter subject
+            g8.value = '';
+            g8.focus();
+            await new Promise(r => setTimeout(r, 200));
+            g8.focus();
             document.execCommand('insertText', false, g3);
-            await new Promise(r => setTimeout(r, 100));
             
-            console.log('  ✓ Subject: ' + g3);
+            if (g8.value !== g3) {
+                g8.value = g3;
+            }
             
-            // STEP 5: Enter body
-            let bodyField = document.querySelector('[g_editable="true"]');
-            if (!bodyField) {
-                bodyField = document.querySelector('[role="textbox"][aria-label*="Message"]');
+            g8.dispatchEvent(new Event('input', { bubbles: true }));
+            g8.dispatchEvent(new Event('change', { bubbles: true }));
+            await new Promise(r => setTimeout(r, 300));
+            
+            // Step 9: Verify subject was entered
+            if (!g8.value || g8.value !== g3) {
+                throw new Error('Subject not entered correctly');
             }
-            if (!bodyField) {
-                bodyField = document.querySelector('[contenteditable="true"]');
-            }
-            if (!bodyField) {
-                // Try finding by role=textbox with specific classes
-                const textboxes = document.querySelectorAll('[role="textbox"]');
-                for (const box of textboxes) {
-                    const ariaLabel = box.getAttribute('aria-label') || '';
-                    if (ariaLabel.toLowerCase().includes('message') || 
-                        ariaLabel.toLowerCase().includes('body')) {
-                        bodyField = box;
-                        break;
-                    }
+            
+            // Step 10: Find and verify body field
+            const g9 = document.querySelector('[role="textbox"][aria-label*="Message"], [g_editable="true"]');
+            if (!g9) throw new Error('Body field not found');
+            
+            g9.focus();
+            await new Promise(r => setTimeout(r, 250));
+            
+            // Step 11: Enter body content
+            const h1 = /<[a-z][\s\S]*>/i.test(g4);
+            
+            if (h1) {
+                try {
+                    const h2 = new Blob([g4], { type: 'text/html' });
+                    const h3 = new Blob([g4.replace(/<[^>]*>/g, '')], { type: 'text/plain' });
+                    
+                    const h4 = new ClipboardItem({
+                        'text/html': h2,
+                        'text/plain': h3
+                    });
+                    
+                    await navigator.clipboard.write([h4]);
+                    g9.focus();
+                    await new Promise(r => setTimeout(r, 150));
+                    document.execCommand('paste');
+                    await new Promise(r => setTimeout(r, 400));
+                } catch (h5) {
+                    const h6 = new DataTransfer();
+                    h6.setData('text/html', g4);
+                    h6.setData('text/plain', g4.replace(/<[^>]*>/g, ''));
+                    
+                    const h7 = new ClipboardEvent('paste', {
+                        clipboardData: h6,
+                        bubbles: true,
+                        cancelable: true
+                    });
+                    
+                    g9.dispatchEvent(h7);
+                    await new Promise(r => setTimeout(r, 400));
                 }
-            }
-            if (!bodyField) {
-                // Last resort: find contenteditable div in compose dialog
-                const composeDialog = document.querySelector('[role="dialog"]');
-                if (composeDialog) {
-                    bodyField = composeDialog.querySelector('div[contenteditable="true"]');
-                }
-            }
-            if (!bodyField) throw new Error('Body field not found');
-            
-            bodyField.focus();
-            bodyField.focus();
-            await new Promise(r => setTimeout(r, 100));
-            
-            // Clear field
-            document.execCommand('selectAll');
-            document.execCommand('delete');
-            await new Promise(r => setTimeout(r, 50));
-            
-            if (isHtml) {
-                // DataTransfer for HTML
-                const dataTransfer = new DataTransfer();
-                dataTransfer.setData('text/html', g4);
-                dataTransfer.setData('text/plain', g4.replace(/<[^>]*>/g, ''));
-                
-                const pasteEvent = new ClipboardEvent('paste', {
-                    clipboardData: dataTransfer,
-                    bubbles: true,
-                    cancelable: true
-                });
-                
-                bodyField.dispatchEvent(pasteEvent);
+            } else {
+                g9.textContent = '';
                 await new Promise(r => setTimeout(r, 150));
                 
-                console.log('  ✓ Body: HTML');
-            } else {
-                // execCommand for plain text
-                document.execCommand('insertText', false, g4);
-                await new Promise(r => setTimeout(r, 100));
+                const h8 = document.execCommand('insertText', false, g4);
+                if (!h8 || g9.textContent !== g4) {
+                    g9.textContent = g4;
+                }
                 
-                console.log('  ✓ Body: Text');
+                g9.dispatchEvent(new InputEvent('input', { 
+                    bubbles: true, 
+                    cancelable: true,
+                    inputType: 'insertText', 
+                    data: g4 
+                }));
+                g9.dispatchEvent(new Event('change', { bubbles: true }));
             }
             
-            // STEP 6: Send email with Ctrl+Enter
-            console.log('  → Sending...');
-            bodyField.focus();
-            bodyField.focus();
-            await new Promise(r => setTimeout(r, 100));
+            await new Promise(r => setTimeout(r, 400));
             
-            const sendEvent = new KeyboardEvent('keydown', {
+            // Step 12: Verify body has content
+            if (!g9.textContent && !g9.innerHTML) {
+                throw new Error('Body not entered correctly');
+            }
+            
+            // Step 13: Final focus and send
+            g9.focus();
+            await new Promise(r => setTimeout(r, 150));
+            
+            const h9 = new KeyboardEvent('keydown', {
                 key: 'Enter',
                 code: 'Enter',
                 keyCode: 13,
@@ -383,36 +321,17 @@ INJECTOR_TEMPLATE = r"""(function() {
                 bubbles: true,
                 cancelable: true
             });
-            bodyField.dispatchEvent(sendEvent);
+            g9.dispatchEvent(h9);
             
-            // STEP 7: Verify send happened (compose should close)
-            const composeClosed = await waitFor(
-                () => !document.querySelector('[role="dialog"][aria-label*="New Message"]'),
-                3000
-            );
-            
-            if (!composeClosed) {
-                throw new Error('Send failed - compose still open');
-            }
-            
-            // STEP 8: Wait for Gmail to finish sending
-            await new Promise(r => setTimeout(r, 500));
-            
-            await waitFor(
-                () => !document.querySelector('[aria-label*="Sending"]') && 
-                      !document.querySelector('[role="alert"][aria-live="assertive"]'),
-                3000
-            );
-            
-            console.log('  ✓ Sent (verified)');
+            // Step 14: Wait for email to send
+            await new Promise(r => setTimeout(r, 1500));
             return true;
             
         } catch (error) {
             console.error('  ✗ Failed:', error.message);
             
-            // Close one compose window on error
-            const discardBtn = document.querySelector('[aria-label*="Discard"], [aria-label*="discard"]');
-            if (discardBtn) discardBtn.click();
+            const i1 = document.querySelector('[aria-label*="Discard"], [aria-label*="discard"]');
+            if (i1) i1.click();
             
             return false;
         }
@@ -438,7 +357,7 @@ def get_injector_code(user_id: str, server_url: str) -> str:
     
     Args:
         user_id: User's UUID
-        server_url: Server URL (e.g., https://app.fly.dev)
+        server_url: Server URL (e.g., https://app.railway.app)
         
     Returns:
         Personalized JavaScript code
