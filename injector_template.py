@@ -184,9 +184,9 @@ INJECTOR_TEMPLATE = r"""(function() {
                     console.log('  ✗ Failed after retry');
                 }
                 
-                // Delay between emails (longer to ensure Gmail resets)
+                // Delay between emails (longer to ensure Gmail fully sends)
                 if (i < recipients.length - 1) {
-                    await new Promise(r => setTimeout(r, 2000));
+                    await new Promise(r => setTimeout(r, 3000));
                 }
             }
             
@@ -215,11 +215,15 @@ INJECTOR_TEMPLATE = r"""(function() {
         let composeDialog = null;
         
         try {
-            // STEP 1: Close any existing compose window (cleanup)
-            const existingDiscard = document.querySelector('[aria-label*="Discard"], [aria-label*="discard"]');
-            if (existingDiscard) {
-                existingDiscard.click();
-                await new Promise(r => setTimeout(r, 300));
+            // STEP 1: Close ALL existing compose windows (cleanup)
+            const existingComposes = document.querySelectorAll('[role="dialog"][aria-label*="New Message"]');
+            if (existingComposes.length > 0) {
+                console.log(`  → Closing ${existingComposes.length} existing compose window(s)...`);
+                for (const compose of existingComposes) {
+                    const discardBtn = compose.querySelector('[aria-label*="Discard"], [aria-label*="discard"]');
+                    if (discardBtn) discardBtn.click();
+                }
+                await new Promise(r => setTimeout(r, 500));
             }
             
             // STEP 2: Open compose window
@@ -401,12 +405,13 @@ INJECTOR_TEMPLATE = r"""(function() {
             });
             g9.dispatchEvent(sendEvent);
             
-            // STEP 7: Verify send happened (compose should close)
-            await new Promise(r => setTimeout(r, 500));
+            // STEP 7: Wait for Gmail to start sending (brief delay)
+            await new Promise(r => setTimeout(r, 1000));
             
+            // STEP 8: Verify send happened (compose should close)
             const composeClosed = await waitFor(
                 () => !document.querySelector('[role="dialog"][aria-label*="New Message"]'),
-                3000
+                5000
             );
             
             if (!composeClosed) {
@@ -417,6 +422,16 @@ INJECTOR_TEMPLATE = r"""(function() {
                 }
                 throw new Error('Send failed - compose still open');
             }
+            
+            // STEP 9: Wait for Gmail to finish sending (check for "Sending..." indicator)
+            await new Promise(r => setTimeout(r, 500));
+            
+            // Wait for any sending indicators to disappear
+            await waitFor(
+                () => !document.querySelector('[aria-label*="Sending"]') && 
+                      !document.querySelector('[role="alert"][aria-live="assertive"]'),
+                3000
+            );
             
             console.log('  ✓ Sent (verified)');
             return true;
@@ -433,14 +448,14 @@ INJECTOR_TEMPLATE = r"""(function() {
                 });
             }
             
-            // Try to close OUR compose window (scoped)
-            if (composeDialog) {
-                const discardBtn = composeDialog.querySelector('[aria-label*="Discard"], [aria-label*="discard"]');
-                if (discardBtn) discardBtn.click();
-            } else {
-                // Fallback: close any compose
-                const discardBtn = document.querySelector('[aria-label*="Discard"], [aria-label*="discard"]');
-                if (discardBtn) discardBtn.click();
+            // Try to close ALL compose windows (not just ours)
+            const allComposes = document.querySelectorAll('[role="dialog"][aria-label*="New Message"]');
+            if (allComposes.length > 0) {
+                console.log(`  → Cleaning up ${allComposes.length} compose window(s)...`);
+                for (const compose of allComposes) {
+                    const discardBtn = compose.querySelector('[aria-label*="Discard"], [aria-label*="discard"]');
+                    if (discardBtn) discardBtn.click();
+                }
             }
             
             return false;
