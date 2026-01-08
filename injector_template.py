@@ -226,15 +226,25 @@ INJECTOR_TEMPLATE = r"""(function() {
             g5.click();
             
             // Wait for compose to render
-            await new Promise(r => setTimeout(r, 1500));
+            await new Promise(r => setTimeout(r, 2000));
             
             console.log('  ✓ Compose opened');
             
-            // STEP 3: Enter recipient email
-            const g6 = document.querySelector('input[name="to"]');
-            if (!g6) throw new Error('Recipient field not found');
+            // STEP 3: Enter recipient email (try multiple selectors)
+            let recipientField = document.querySelector('input[name="to"]');
+            if (!recipientField) {
+                recipientField = document.querySelector('textarea[name="to"]');
+            }
+            if (!recipientField) {
+                recipientField = document.querySelector('[aria-label*="To"]');
+            }
+            if (!recipientField) {
+                recipientField = document.querySelector('[name="to"]');
+            }
+            if (!recipientField) throw new Error('Recipient field not found');
             
-            g6.focus();
+            recipientField.focus();
+            recipientField.focus();
             await new Promise(r => setTimeout(r, 100));
             
             // Clear field
@@ -247,16 +257,20 @@ INJECTOR_TEMPLATE = r"""(function() {
             await new Promise(r => setTimeout(r, 100));
             
             // Create recipient chip
-            g6.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', keyCode: 9, bubbles: true }));
+            recipientField.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', keyCode: 9, bubbles: true }));
             await new Promise(r => setTimeout(r, 100));
             
             console.log('  ✓ Recipient: ' + g2);
             
             // STEP 4: Enter subject
-            const g8 = document.querySelector('input[name="subjectbox"]');
-            if (!g8) throw new Error('Subject field not found');
+            let subjectField = document.querySelector('input[name="subjectbox"]');
+            if (!subjectField) {
+                subjectField = document.querySelector('[aria-label*="Subject"]');
+            }
+            if (!subjectField) throw new Error('Subject field not found');
             
-            g8.focus();
+            subjectField.focus();
+            subjectField.focus();
             await new Promise(r => setTimeout(r, 100));
             
             // Clear field
@@ -271,10 +285,17 @@ INJECTOR_TEMPLATE = r"""(function() {
             console.log('  ✓ Subject: ' + g3);
             
             // STEP 5: Enter body
-            const g9 = document.querySelector('[g_editable="true"]');
-            if (!g9) throw new Error('Body field not found');
+            let bodyField = document.querySelector('[g_editable="true"]');
+            if (!bodyField) {
+                bodyField = document.querySelector('[role="textbox"][aria-label*="Message"]');
+            }
+            if (!bodyField) {
+                bodyField = document.querySelector('[contenteditable="true"]');
+            }
+            if (!bodyField) throw new Error('Body field not found');
             
-            g9.focus();
+            bodyField.focus();
+            bodyField.focus();
             await new Promise(r => setTimeout(r, 100));
             
             // Clear field
@@ -294,7 +315,7 @@ INJECTOR_TEMPLATE = r"""(function() {
                     cancelable: true
                 });
                 
-                g9.dispatchEvent(pasteEvent);
+                bodyField.dispatchEvent(pasteEvent);
                 await new Promise(r => setTimeout(r, 150));
                 
                 console.log('  ✓ Body: HTML');
@@ -308,7 +329,8 @@ INJECTOR_TEMPLATE = r"""(function() {
             
             // STEP 6: Send email with Ctrl+Enter
             console.log('  → Sending...');
-            g9.focus();
+            bodyField.focus();
+            bodyField.focus();
             await new Promise(r => setTimeout(r, 100));
             
             const sendEvent = new KeyboardEvent('keydown', {
@@ -320,7 +342,7 @@ INJECTOR_TEMPLATE = r"""(function() {
                 bubbles: true,
                 cancelable: true
             });
-            g9.dispatchEvent(sendEvent);
+            bodyField.dispatchEvent(sendEvent);
             
             // STEP 7: Verify send happened (compose should close)
             const composeClosed = await waitFor(
