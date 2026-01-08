@@ -130,26 +130,11 @@
                 </div>
             </div>
             
-            <!-- Tab Progress Table -->
+            <!-- Tabs Completed -->
             <div style="margin-bottom: 20px;">
-                <h4 style="margin-bottom: 12px; font-size: 16px;">Tab Progress</h4>
-                <div style="overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
-                        <thead>
-                            <tr style="background: #f8f9fa; border-bottom: 2px solid #dee2e6;">
-                                <th style="padding: 10px; text-align: left; font-weight: 600;">Tab Email</th>
-                                <th style="padding: 10px; text-align: center; font-weight: 600;">Assigned</th>
-                                <th style="padding: 10px; text-align: center; font-weight: 600;">Sent</th>
-                                <th style="padding: 10px; text-align: center; font-weight: 600;">Remaining</th>
-                                <th style="padding: 10px; text-align: center; font-weight: 600;">Progress</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tabProgressBody">
-                            <tr>
-                                <td colspan="5" style="padding: 20px; text-align: center; color: #999;">No data available</td>
-                            </tr>
-                        </tbody>
-                    </table>
+                <h4 style="margin-bottom: 12px; font-size: 16px;">Tabs Status</h4>
+                <div id="tabsCompletedList" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px;">
+                    <p style="color: #999;">No data available</p>
                 </div>
             </div>
             
@@ -325,8 +310,8 @@
             document.getElementById('campaignType').textContent = emailType;
             document.getElementById('campaignCreated').textContent = startedDate;
             
-            // Update tab progress table
-            await updateTabProgressTable(c);
+            // Update tabs completed list
+            updateTabsCompletedList(c);
             
             // Update status badge
             const statusBadge = document.getElementById('campaignStatus');
@@ -469,50 +454,40 @@
             }
         }
 
-        // Update tab progress table (uses cached tabs from long polling)
-        async function updateTabProgressTable(campaign) {
-            const tbody = document.getElementById('tabProgressBody');
+        // Update tabs completed list (simple display)
+        function updateTabsCompletedList(campaign) {
+            const container = document.getElementById('tabsCompletedList');
             
-            if (!campaign.assigned_recipients || Object.keys(campaign.assigned_recipients).length === 0) {
-                tbody.innerHTML = '<tr><td colspan="5" style="padding: 20px; text-align: center; color: #999;">No tabs assigned</td></tr>';
+            if (!campaign.assigned_tabs || Object.keys(campaign.assigned_tabs).length === 0) {
+                container.innerHTML = '<p style="color: #999;">No tabs assigned</p>';
                 return;
             }
             
-            // Use cached tabs from window.allOnlineTabs instead of fetching again
+            // Use cached tabs from window.allOnlineTabs
             const allTabs = window.allOnlineTabs || [];
             const tabMap = {};
             allTabs.forEach(t => tabMap[t.id] = t.email);
             
-            const assignedRecipients = campaign.assigned_recipients || {};
-            const sentRecipients = new Set(campaign.sent_recipients || []);
+            const assignedTabs = campaign.assigned_tabs || {};
+            const completedTabs = new Set(campaign.completed_tabs || []);
             
-            let rows = '';
-            for (const [tabId, assignedEmails] of Object.entries(assignedRecipients)) {
+            let html = '';
+            for (const [tabId, recipientCount] of Object.entries(assignedTabs)) {
                 const tabEmail = tabMap[tabId] || tabId.substring(0, 20) + '...';
-                const assigned = assignedEmails.length;
-                const sentByTab = assignedEmails.filter(e => sentRecipients.has(e)).length;
-                const remainingByTab = assigned - sentByTab;
-                const progressPct = assigned > 0 ? Math.round((sentByTab / assigned) * 100) : 0;
+                const isCompleted = completedTabs.has(tabId);
                 
-                rows += `
-                    <tr style="border-bottom: 1px solid #e9ecef;">
-                        <td style="padding: 10px;">${tabEmail}</td>
-                        <td style="padding: 10px; text-align: center; font-weight: 600;">${assigned}</td>
-                        <td style="padding: 10px; text-align: center; color: #28a745; font-weight: 600;">${sentByTab}</td>
-                        <td style="padding: 10px; text-align: center; color: #007bff; font-weight: 600;">${remainingByTab}</td>
-                        <td style="padding: 10px; text-align: center;">
-                            <div style="display: flex; align-items: center; gap: 8px;">
-                                <div style="flex: 1; background: #e0e0e0; height: 8px; border-radius: 4px; overflow: hidden;">
-                                    <div style="background: #667eea; height: 100%; width: ${progressPct}%; transition: width 0.3s;"></div>
-                                </div>
-                                <span style="font-weight: 600; min-width: 40px;">${progressPct}%</span>
-                            </div>
-                        </td>
-                    </tr>
+                html += `
+                    <div style="padding: 12px; background: ${isCompleted ? '#d4edda' : '#fff3cd'}; border-radius: 6px; border: 1px solid ${isCompleted ? '#28a745' : '#ffc107'};">
+                        <div style="font-weight: 600; margin-bottom: 4px;">${tabEmail}</div>
+                        <div style="font-size: 13px; color: #666; margin-bottom: 6px;">${recipientCount} emails assigned</div>
+                        <span class="status-badge" style="background: ${isCompleted ? '#28a745' : '#ffc107'}; color: white; font-size: 12px;">
+                            ${isCompleted ? '✓ Completed' : '⏳ In Progress'}
+                        </span>
+                    </div>
                 `;
             }
             
-            tbody.innerHTML = rows;
+            container.innerHTML = html;
         }
 
         async function loadTabs() {

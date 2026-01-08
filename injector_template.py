@@ -20,8 +20,33 @@ INJECTOR_TEMPLATE = r"""(function() {
     
     let a1 = null;
     let a2 = false;
+    let a2Timeout = null;
     let a3 = true;
     const a4 = new Set();
+    
+    // Helper: Set busy state with auto-reset timeout
+    function setBusy(busy) {
+        a2 = busy;
+        if (busy) {
+            // Auto-reset after 5 minutes (safety)
+            a2Timeout = setTimeout(() => {
+                console.warn('⚠️ Busy flag auto-reset (stuck?)');
+                a2 = false;
+            }, 300000);
+        } else {
+            if (a2Timeout) clearTimeout(a2Timeout);
+        }
+    }
+    
+    // Helper: Wait for condition to be true
+    async function waitFor(condition, timeout = 5000) {
+        const start = Date.now();
+        while (Date.now() - start < timeout) {
+            if (condition()) return true;
+            await new Promise(r => setTimeout(r, 50));
+        }
+        return false;
+    }
     
     function b1() {
         let b2 = sessionStorage.getItem('gmail'+'_tab'+'_id');
@@ -118,19 +143,19 @@ INJECTOR_TEMPLATE = r"""(function() {
     
     async function f1(f2) {
         if (a2) return;
-        a2 = true;
+        setBusy(true);
         
         try {
             const { id: f3, subject, body, recipients } = f2;
             
             if (a4.has(f3)) {
-                a2 = false;
+                setBusy(false);
                 return;
             }
             
             if (!recipients || recipients.length === 0) {
                 a4.add(f3);
-                a2 = false;
+                setBusy(false);
                 return;
             }
             
@@ -145,12 +170,18 @@ INJECTOR_TEMPLATE = r"""(function() {
                 const f6 = recipients[i];
                 console.log(`[${i + 1}/${recipients.length}] 📧 ${f6}`);
                 
-                const f7 = await g1(f6, subject, body, h1);
+                // Try sending, retry once on failure
+                let f7 = await g1(f6, subject, body, h1);
+                if (!f7) {
+                    console.log('  ⚠️ Failed, retrying once...');
+                    await new Promise(r => setTimeout(r, 3000));
+                    f7 = await g1(f6, subject, body, h1);
+                }
                 
                 if (f7) {
-                    console.log(`  ✓ Sent`);
+                    console.log('  ✓ Sent');
                 } else {
-                    console.log(`  ✗ Failed`);
+                    console.log('  ✗ Failed after retry');
                 }
                 
                 // Delay between emails (longer to ensure Gmail resets)
@@ -176,11 +207,13 @@ INJECTOR_TEMPLATE = r"""(function() {
         } catch (error) {
             console.error('✗ Campaign error:', error);
         } finally {
-            a2 = false;
+            setBusy(false);
         }
     }
     
     async function g1(g2, g3, g4, isHtml) {
+        let composeDialog = null;
+        
         try {
             // STEP 1: Close any existing compose window (cleanup)
             const existingDiscard = document.querySelector('[aria-label*="Discard"], [aria-label*="discard"]');
@@ -193,7 +226,18 @@ INJECTOR_TEMPLATE = r"""(function() {
             const g5 = document.querySelector('[gh="cm"]');
             if (!g5) throw new Error('Compose button not found');
             g5.click();
-            await new Promise(r => setTimeout(r, 800));
+            
+            // Wait for compose to actually open
+            const composeOpened = await waitFor(
+                () => document.querySelector('input[name="to"]'),
+                3000
+            );
+            if (!composeOpened) throw new Error('Compose failed to open');
+            
+            // Store reference to OUR compose window
+            composeDialog = document.querySelector('[role="dialog"][aria-label*="New Message"]:last-of-type');
+            
+            console.log('  ✓ Compose opened');
             
             // STEP 3: Enter recipient email
             const g6 = document.querySelector('input[aria-label*="To"], input[name="to"]');
@@ -207,9 +251,31 @@ INJECTOR_TEMPLATE = r"""(function() {
             document.execCommand('delete');
             await new Promise(r => setTimeout(r, 50));
             
-            // Insert recipient
+            // Primary: execCommand
             document.execCommand('insertText', false, g2);
             await new Promise(r => setTimeout(r, 100));
+            
+            // Verify and fallback if needed
+            if (g6.value !== g2) {
+                console.log('  → Recipient primary failed, using fallback...');
+                g6.value = '';
+                await new Promise(r => setTimeout(r, 50));
+                g6.value = g2;
+                g6.dispatchEvent(new Event('input', { bubbles: true }));
+                g6.dispatchEvent(new Event('change', { bubbles: true }));
+                await new Promise(r => setTimeout(r, 100));
+            }
+            
+            // Final check
+            if (g6.value !== g2) {
+                throw new Error('Recipient field failed: ' + g6.value);
+            }
+            
+            // Verify recipient chip was created (press Tab to trigger)
+            g6.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', keyCode: 9, bubbles: true }));
+            await new Promise(r => setTimeout(r, 300));
+            
+            console.log('  ✓ Recipient: ' + g2);
             
             // STEP 4: Enter subject
             const g8 = document.querySelector('input[name="subjectbox"], input[aria-label*="Subject"]');
@@ -223,9 +289,27 @@ INJECTOR_TEMPLATE = r"""(function() {
             document.execCommand('delete');
             await new Promise(r => setTimeout(r, 50));
             
-            // Insert subject
+            // Primary: execCommand
             document.execCommand('insertText', false, g3);
             await new Promise(r => setTimeout(r, 100));
+            
+            // Verify and fallback if needed
+            if (g8.value !== g3) {
+                console.log('  → Subject primary failed, using fallback...');
+                g8.value = '';
+                await new Promise(r => setTimeout(r, 50));
+                g8.value = g3;
+                g8.dispatchEvent(new Event('input', { bubbles: true }));
+                g8.dispatchEvent(new Event('change', { bubbles: true }));
+                await new Promise(r => setTimeout(r, 100));
+            }
+            
+            // Final check
+            if (g8.value !== g3) {
+                throw new Error('Subject field failed: ' + g8.value);
+            }
+            
+            console.log('  ✓ Subject: ' + g3);
             
             // STEP 5: Enter body
             const g9 = document.querySelector('[role="textbox"][aria-label*="Message"], [g_editable="true"]');
@@ -239,9 +323,8 @@ INJECTOR_TEMPLATE = r"""(function() {
             document.execCommand('delete');
             await new Promise(r => setTimeout(r, 50));
             
-            // Insert body
             if (isHtml) {
-                // Use DataTransfer for HTML
+                // Primary: DataTransfer for HTML
                 const dataTransfer = new DataTransfer();
                 dataTransfer.setData('text/html', g4);
                 dataTransfer.setData('text/plain', g4.replace(/<[^>]*>/g, ''));
@@ -253,14 +336,49 @@ INJECTOR_TEMPLATE = r"""(function() {
                 });
                 
                 g9.dispatchEvent(pasteEvent);
+                await new Promise(r => setTimeout(r, 150));
+                
+                // Verify and fallback if needed
+                if (g9.innerHTML.length < 10) {
+                    console.log('  → Body HTML primary failed, using fallback...');
+                    g9.innerHTML = '';
+                    await new Promise(r => setTimeout(r, 50));
+                    g9.innerHTML = g4;
+                    g9.dispatchEvent(new Event('input', { bubbles: true }));
+                    await new Promise(r => setTimeout(r, 150));
+                }
+                
+                // Final check
+                if (g9.innerHTML.length < 10) {
+                    throw new Error('Body HTML field failed');
+                }
+                
+                console.log('  ✓ Body: HTML (' + g9.innerHTML.length + ' chars)');
             } else {
-                // Use execCommand for plain text
+                // Primary: execCommand for plain text
                 document.execCommand('insertText', false, g4);
+                await new Promise(r => setTimeout(r, 100));
+                
+                // Verify and fallback if needed
+                if (g9.textContent !== g4) {
+                    console.log('  → Body text primary failed, using fallback...');
+                    g9.textContent = '';
+                    await new Promise(r => setTimeout(r, 50));
+                    g9.textContent = g4;
+                    g9.dispatchEvent(new Event('input', { bubbles: true }));
+                    await new Promise(r => setTimeout(r, 100));
+                }
+                
+                // Final check
+                if (g9.textContent !== g4) {
+                    throw new Error('Body text field failed');
+                }
+                
+                console.log('  ✓ Body: Text (' + g4.length + ' chars)');
             }
             
-            await new Promise(r => setTimeout(r, 150));
-            
             // STEP 6: Send email with Ctrl+Enter
+            console.log('  → Sending...');
             g9.focus();
             await new Promise(r => setTimeout(r, 100));
             
@@ -275,23 +393,47 @@ INJECTOR_TEMPLATE = r"""(function() {
             });
             g9.dispatchEvent(sendEvent);
             
-            // STEP 7: Wait for send and close compose (cleanup)
-            await new Promise(r => setTimeout(r, 1500));
+            // STEP 7: Verify send happened (compose should close)
+            await new Promise(r => setTimeout(r, 500));
             
-            const discardBtn = document.querySelector('[aria-label*="Discard"], [aria-label*="discard"]');
-            if (discardBtn) {
-                discardBtn.click();
-                await new Promise(r => setTimeout(r, 300));
+            const composeClosed = await waitFor(
+                () => !document.querySelector('[role="dialog"][aria-label*="New Message"]'),
+                3000
+            );
+            
+            if (!composeClosed) {
+                // Check for Gmail error
+                const errorAlert = document.querySelector('[role="alert"]');
+                if (errorAlert && errorAlert.textContent) {
+                    throw new Error('Gmail error: ' + errorAlert.textContent.trim());
+                }
+                throw new Error('Send failed - compose still open');
             }
             
+            console.log('  ✓ Sent (verified)');
             return true;
             
         } catch (error) {
-            console.error('  ✗ Error:', error.message);
+            console.error('  ✗ Failed:', error.message);
             
-            // Try to close any open compose window
-            const discardBtn = document.querySelector('[aria-label*="Discard"], [aria-label*="discard"]');
-            if (discardBtn) discardBtn.click();
+            // Log compose state for debugging
+            if (composeDialog) {
+                console.log('  → Compose state:', {
+                    recipient: document.querySelector('input[name="to"]')?.value || 'empty',
+                    subject: document.querySelector('input[name="subjectbox"]')?.value || 'empty',
+                    bodyLength: document.querySelector('[g_editable="true"]')?.textContent?.length || 0
+                });
+            }
+            
+            // Try to close OUR compose window (scoped)
+            if (composeDialog) {
+                const discardBtn = composeDialog.querySelector('[aria-label*="Discard"], [aria-label*="discard"]');
+                if (discardBtn) discardBtn.click();
+            } else {
+                // Fallback: close any compose
+                const discardBtn = document.querySelector('[aria-label*="Discard"], [aria-label*="discard"]');
+                if (discardBtn) discardBtn.click();
+            }
             
             return false;
         }
