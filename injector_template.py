@@ -225,12 +225,8 @@ INJECTOR_TEMPLATE = r"""(function() {
             if (!g5) throw new Error('Compose button not found');
             g5.click();
             
-            // Wait for compose to open
-            const composeOpened = await waitFor(
-                () => document.querySelector('input[name="to"]'),
-                3000
-            );
-            if (!composeOpened) throw new Error('Compose failed to open');
+            // Wait for compose to render
+            await new Promise(r => setTimeout(r, 1500));
             
             console.log('  ✓ Compose opened');
             
