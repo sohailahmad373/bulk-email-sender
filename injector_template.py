@@ -217,12 +217,29 @@ INJECTOR_TEMPLATE = r"""(function() {
             await new Promise(r => setTimeout(r, 200));
             
             // Step 7: Find and verify subject field
-            const g8 = document.querySelector('input[name="subjectbox"], input[aria-label*="Subject"]');
-            if (g8) {
-                g8.focus();
-                await new Promise(r => setTimeout(r, 200));
+            let g8 = document.querySelector('input[name="subjectbox"]');
+            if (!g8) {
+                g8 = document.querySelector('input[aria-label*="Subject"]');
+            }
+            if (!g8) {
+                // Try finding any input in compose that looks like subject
+                const inputs = document.querySelectorAll('input[type="text"]');
+                for (const input of inputs) {
+                    const name = input.getAttribute('name') || '';
+                    const ariaLabel = input.getAttribute('aria-label') || '';
+                    const placeholder = input.getAttribute('placeholder') || '';
+                    if (name.includes('subject') || 
+                        ariaLabel.toLowerCase().includes('subject') ||
+                        placeholder.toLowerCase().includes('subject')) {
+                        g8 = input;
+                        break;
+                    }
+                }
             }
             if (!g8) throw new Error('Subject field not found');
+            
+            g8.focus();
+            await new Promise(r => setTimeout(r, 200));
             
             // Step 8: Enter subject
             g8.value = '';
