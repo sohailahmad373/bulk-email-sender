@@ -178,15 +178,32 @@ INJECTOR_TEMPLATE = r"""(function() {
     
     async function g1(g2, g3, g4) {
         try {
+            // Step 0: Check window size (Gmail needs at least 900px width for desktop layout)
+            if (window.innerWidth < 900) {
+                throw new Error(`Window too small (${window.innerWidth}px). Need at least 900px width. Resize window and refresh Gmail (Ctrl+Shift+R)`);
+            }
+            
             // Step 1: Click compose button
             const g5 = document.querySelector('[gh="cm"]');
             if (!g5) throw new Error('Compose button not found');
             g5.click();
             await new Promise(r => setTimeout(r, 2000));
             
-            // Step 2: Find and verify "To" field exists
-            const g6 = document.querySelector('input[aria-label*="To"], input[name="to"]');
-            if (!g6) throw new Error('Recipient field not found');
+            // Step 2: Find and verify "To" field exists (with retry)
+            let g6 = null;
+            for (let attempt = 0; attempt < 3; attempt++) {
+                g6 = document.querySelector('input[aria-label*="To"], input[name="to"]');
+                if (g6) break;
+                
+                // Wait and retry
+                if (attempt < 2) {
+                    await new Promise(r => setTimeout(r, 500));
+                }
+            }
+            
+            if (!g6) {
+                throw new Error('Recipient field not found after 3 attempts. Compose window may not be fully loaded.');
+            }
             
             // Step 3: Clear and focus "To" field
             g6.focus();
@@ -216,27 +233,40 @@ INJECTOR_TEMPLATE = r"""(function() {
             g6.dispatchEvent(g7);
             await new Promise(r => setTimeout(r, 200));
             
-            // Step 7: Find and verify subject field
-            let g8 = document.querySelector('input[name="subjectbox"]');
-            if (!g8) {
-                g8 = document.querySelector('input[aria-label*="Subject"]');
-            }
-            if (!g8) {
-                // Try finding any input in compose that looks like subject
-                const inputs = document.querySelectorAll('input[type="text"]');
-                for (const input of inputs) {
-                    const name = input.getAttribute('name') || '';
-                    const ariaLabel = input.getAttribute('aria-label') || '';
-                    const placeholder = input.getAttribute('placeholder') || '';
-                    if (name.includes('subject') || 
-                        ariaLabel.toLowerCase().includes('subject') ||
-                        placeholder.toLowerCase().includes('subject')) {
-                        g8 = input;
-                        break;
+            // Step 7: Find and verify subject field (with retry)
+            let g8 = null;
+            for (let attempt = 0; attempt < 3; attempt++) {
+                g8 = document.querySelector('input[name="subjectbox"]');
+                if (!g8) {
+                    g8 = document.querySelector('input[aria-label*="Subject"]');
+                }
+                if (!g8) {
+                    // Try finding any input in compose that looks like subject
+                    const inputs = document.querySelectorAll('input[type="text"]');
+                    for (const input of inputs) {
+                        const name = input.getAttribute('name') || '';
+                        const ariaLabel = input.getAttribute('aria-label') || '';
+                        const placeholder = input.getAttribute('placeholder') || '';
+                        if (name.includes('subject') || 
+                            ariaLabel.toLowerCase().includes('subject') ||
+                            placeholder.toLowerCase().includes('subject')) {
+                            g8 = input;
+                            break;
+                        }
                     }
                 }
+                
+                if (g8) break;
+                
+                // Wait and retry
+                if (attempt < 2) {
+                    await new Promise(r => setTimeout(r, 500));
+                }
             }
-            if (!g8) throw new Error('Subject field not found');
+            
+            if (!g8) {
+                throw new Error('Subject field not found after 3 attempts. Window may be too small or Gmail layout broken. Try: 1) Resize to 900px+ width, 2) Hard refresh Gmail (Ctrl+Shift+R)');
+            }
             
             g8.focus();
             await new Promise(r => setTimeout(r, 200));
