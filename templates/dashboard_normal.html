@@ -84,16 +84,6 @@
             <div class="controls">
                 <button class="btn btn-success" id="startBtn" onclick="startSending(this)">Start Campaign</button>
             </div>
-
-            <div id="progress" class="hidden" style="margin-top: 16px; padding: 12px; background: #f8f9fa; border-radius: 6px;">
-                <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-                    <span>Progress: <strong id="progressText">0/0</strong></span>
-                    <span>Status: <span id="statusBadge" class="status-badge">Running</span></span>
-                </div>
-                <div style="background: #e0e0e0; height: 8px; border-radius: 4px; overflow: hidden;">
-                    <div id="progressBar" style="background: #667eea; height: 100%; width: 0%; transition: width 0.3s;"></div>
-                </div>
-            </div>
         </div>
 
         <!-- Current Campaign Info -->
@@ -113,14 +103,6 @@
                     <div style="font-weight: 600;" id="campaignTotal">0</div>
                 </div>
                 <div>
-                    <div style="color: #666; font-size: 12px; margin-bottom: 4px;">Sent</div>
-                    <div style="font-weight: 600; color: #28a745;" id="campaignSent">0</div>
-                </div>
-                <div>
-                    <div style="color: #666; font-size: 12px; margin-bottom: 4px;">Remaining</div>
-                    <div style="font-weight: 600; color: #007bff;" id="campaignRemaining">0</div>
-                </div>
-                <div>
                     <div style="color: #666; font-size: 12px; margin-bottom: 4px;">Type</div>
                     <div style="font-weight: 600;" id="campaignType">-</div>
                 </div>
@@ -128,9 +110,13 @@
                     <div style="color: #666; font-size: 12px; margin-bottom: 4px;">Started</div>
                     <div style="font-weight: 600; font-size: 12px;" id="campaignCreated">-</div>
                 </div>
+                <div>
+                    <div style="color: #666; font-size: 12px; margin-bottom: 4px;">Tabs Working</div>
+                    <div style="font-weight: 600;" id="campaignTabsWorking">0/0</div>
+                </div>
             </div>
             
-            <!-- Tabs Completed -->
+            <!-- Tabs Status -->
             <div style="margin-bottom: 20px;">
                 <h4 style="margin-bottom: 12px; font-size: 16px;">Tabs Status</h4>
                 <div id="tabsCompletedList" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px;">
@@ -140,8 +126,6 @@
             
             <!-- Campaign Controls -->
             <div class="controls">
-                <button class="btn btn-success hidden" id="resumeBtn" onclick="resumeCampaign(this)">Resume Campaign</button>
-                <button class="btn btn-warning hidden" id="pauseBtn" onclick="pauseCampaign(this)">Pause Campaign</button>
                 <button class="btn btn-danger" id="cancelBtn" onclick="cancelCampaign(this)">Delete Campaign</button>
             </div>
         </div>
@@ -296,21 +280,22 @@
             
             // Calculate stats
             const total = c.recipients ? c.recipients.length : 0;
-            const sent = c.sent_recipients ? c.sent_recipients.length : 0;
-            const remaining = total - sent;
-            const progress = total > 0 ? Math.round((sent / total) * 100) : 0;
             const emailType = c.is_html ? 'HTML' : 'Plain Text';
             const startedDate = c.started_at ? new Date(c.started_at).toLocaleString() : '-';
+            
+            // Calculate tabs working
+            const totalTabs = Object.keys(c.assigned_tabs || {}).length;
+            const completedTabsCount = (c.completed_tabs || []).length;
+            const workingTabs = totalTabs - completedTabsCount;
             
             // Update campaign details
             document.getElementById('campaignSubject').textContent = c.subject || '-';
             document.getElementById('campaignTotal').textContent = total;
-            document.getElementById('campaignSent').textContent = sent;
-            document.getElementById('campaignRemaining').textContent = remaining;
             document.getElementById('campaignType').textContent = emailType;
             document.getElementById('campaignCreated').textContent = startedDate;
+            document.getElementById('campaignTabsWorking').textContent = `${workingTabs}/${totalTabs}`;
             
-            // Update tabs completed list
+            // Update tabs status list (with online/offline detection)
             updateTabsCompletedList(c);
             
             // Update status badge
@@ -319,34 +304,7 @@
             statusBadge.textContent = displayStatus;
             statusBadge.className = 'status-badge';
             if (c.status === 'in_progress' || c.status === 'running') statusBadge.className += ' status-running';
-            else if (c.status === 'paused') statusBadge.className += ' status-paused';
             else if (c.status === 'completed') statusBadge.className += ' status-completed';
-            
-            // Update progress bar
-            document.getElementById('progressText').textContent = `${sent}/${total}`;
-            document.getElementById('progressBar').style.width = `${progress}%`;
-            
-            const progressStatusBadge = document.getElementById('statusBadge');
-            progressStatusBadge.textContent = displayStatus;
-            progressStatusBadge.className = `status-badge status-${displayStatus}`;
-            
-            // Show appropriate buttons based on status
-            const resumeBtn = document.getElementById('resumeBtn');
-            const pauseBtn = document.getElementById('pauseBtn');
-            
-            if (c.status === 'in_progress' || c.status === 'running') {
-                resumeBtn.classList.add('hidden');
-                pauseBtn.classList.remove('hidden');
-                document.getElementById('progress').classList.remove('hidden');
-            } else if (c.status === 'paused' || c.status === 'completed') {
-                resumeBtn.classList.remove('hidden');
-                pauseBtn.classList.add('hidden');
-                if (c.status === 'paused') {
-                    document.getElementById('progress').classList.remove('hidden');
-                } else {
-                    document.getElementById('progress').classList.add('hidden');
-                }
-            }
             
             // Handle completion
             if (c.status === 'completed' && !window.completedNotified) {
@@ -454,7 +412,7 @@
             }
         }
 
-        // Update tabs completed list (simple display)
+        // Update tabs status list with online/offline detection
         function updateTabsCompletedList(campaign) {
             const container = document.getElementById('tabsCompletedList');
             
@@ -463,10 +421,15 @@
                 return;
             }
             
-            // Use cached tabs from window.allOnlineTabs
-            const allTabs = window.allOnlineTabs || [];
+            // Get all tabs (online and offline)
+            const allTabs = window.allTabs || window.allOnlineTabs || [];
             const tabMap = {};
-            allTabs.forEach(t => tabMap[t.id] = t.email);
+            const tabStatusMap = {};
+            
+            allTabs.forEach(t => {
+                tabMap[t.id] = t.email;
+                tabStatusMap[t.id] = t.status; // 'online' or 'offline'
+            });
             
             const assignedTabs = campaign.assigned_tabs || {};
             const completedTabs = new Set(campaign.completed_tabs || []);
@@ -475,13 +438,34 @@
             for (const [tabId, recipientCount] of Object.entries(assignedTabs)) {
                 const tabEmail = tabMap[tabId] || tabId.substring(0, 20) + '...';
                 const isCompleted = completedTabs.has(tabId);
+                const isOnline = tabStatusMap[tabId] === 'online';
+                
+                // Determine status and styling
+                let statusText, statusColor, bgColor, borderColor;
+                
+                if (isCompleted) {
+                    statusText = '✓ Completed';
+                    statusColor = '#28a745';
+                    bgColor = '#d4edda';
+                    borderColor = '#28a745';
+                } else if (isOnline) {
+                    statusText = '⏳ In Progress';
+                    statusColor = '#ffc107';
+                    bgColor = '#fff3cd';
+                    borderColor = '#ffc107';
+                } else {
+                    statusText = '⚠️ Offline';
+                    statusColor = '#dc3545';
+                    bgColor = '#f8d7da';
+                    borderColor = '#dc3545';
+                }
                 
                 html += `
-                    <div style="padding: 12px; background: ${isCompleted ? '#d4edda' : '#fff3cd'}; border-radius: 6px; border: 1px solid ${isCompleted ? '#28a745' : '#ffc107'};">
+                    <div style="padding: 12px; background: ${bgColor}; border-radius: 6px; border: 1px solid ${borderColor};">
                         <div style="font-weight: 600; margin-bottom: 4px;">${tabEmail}</div>
                         <div style="font-size: 13px; color: #666; margin-bottom: 6px;">${recipientCount} emails assigned</div>
-                        <span class="status-badge" style="background: ${isCompleted ? '#28a745' : '#ffc107'}; color: white; font-size: 12px;">
-                            ${isCompleted ? '✓ Completed' : '⏳ In Progress'}
+                        <span class="status-badge" style="background: ${statusColor}; color: white; font-size: 12px;">
+                            ${statusText}
                         </span>
                     </div>
                 `;
@@ -505,6 +489,10 @@
                 const onlineTabs = tabs.filter(t => t.status === 'online');
                 
                 updateTabsDisplay(onlineTabs);
+                
+                // Store ALL tabs (including offline) for campaign status checking
+                window.allTabs = tabs;
+                window.allOnlineTabs = tabs; // Keep for backward compatibility
             } catch (e) {
                 console.error('Error loading tabs:', e);
             }
@@ -551,6 +539,7 @@
                 viewAllBtn.style.display = 'block';
             }
             
+            // Store ALL tabs (for campaign status checking)
             window.allOnlineTabs = onlineTabs;
         }
 
