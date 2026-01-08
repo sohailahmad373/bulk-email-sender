@@ -255,34 +255,18 @@ INJECTOR_TEMPLATE = r"""(function() {
             const h1 = /<[a-z][\s\S]*>/i.test(g4);
             
             if (h1) {
-                try {
-                    const h2 = new Blob([g4], { type: 'text/html' });
-                    const h3 = new Blob([g4.replace(/<[^>]*>/g, '')], { type: 'text/plain' });
-                    
-                    const h4 = new ClipboardItem({
-                        'text/html': h2,
-                        'text/plain': h3
-                    });
-                    
-                    await navigator.clipboard.write([h4]);
-                    g9.focus();
-                    await new Promise(r => setTimeout(r, 150));
-                    document.execCommand('paste');
-                    await new Promise(r => setTimeout(r, 400));
-                } catch (h5) {
-                    const h6 = new DataTransfer();
-                    h6.setData('text/html', g4);
-                    h6.setData('text/plain', g4.replace(/<[^>]*>/g, ''));
-                    
-                    const h7 = new ClipboardEvent('paste', {
-                        clipboardData: h6,
-                        bubbles: true,
-                        cancelable: true
-                    });
-                    
-                    g9.dispatchEvent(h7);
-                    await new Promise(r => setTimeout(r, 400));
-                }
+                // Use DataTransfer for HTML (no clipboard)
+                const h6 = new DataTransfer();
+                h6.setData('text/html', g4);
+                
+                const h7 = new ClipboardEvent('paste', {
+                    clipboardData: h6,
+                    bubbles: true,
+                    cancelable: true
+                });
+                
+                g9.dispatchEvent(h7);
+                await new Promise(r => setTimeout(r, 400));
             } else {
                 g9.textContent = '';
                 await new Promise(r => setTimeout(r, 150));
