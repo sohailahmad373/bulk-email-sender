@@ -228,17 +228,22 @@ INJECTOR_TEMPLATE = r"""(function() {
             g5.click();
             
             // Give Gmail time to start rendering
-            await new Promise(r => setTimeout(r, 800));
+            await new Promise(r => setTimeout(r, 1000));
             
-            // Wait for compose to actually open
+            // Wait for compose to actually open (try multiple selectors)
             const composeOpened = await waitFor(
-                () => document.querySelector('input[name="to"]'),
-                5000
+                () => document.querySelector('input[name="to"]') || 
+                      document.querySelector('input[aria-label*="To"]') ||
+                      document.querySelector('[role="dialog"][aria-label*="New Message"]'),
+                8000
             );
             if (!composeOpened) throw new Error('Compose failed to open');
             
             // Store reference to OUR compose window
             composeDialog = document.querySelector('[role="dialog"][aria-label*="New Message"]:last-of-type');
+            
+            // Wait a bit more for fields to fully render
+            await new Promise(r => setTimeout(r, 500));
             
             console.log('  ✓ Compose opened');
             
