@@ -141,7 +141,7 @@ def get_online_tabs() -> List[dict]:
     with _lock:
         online = []
         now = datetime.now()
-        grace_period = 45  # 45 seconds grace period
+        grace_period = 10  # 10 seconds grace period
         
         for tab in tabs.values():
             # Check if tab has recent activity (within grace period)
@@ -174,7 +174,7 @@ def get_tabs_by_user(user_id: str) -> List[dict]:
     with _lock:
         result = []
         now = datetime.now()
-        grace_period = 45  # 45 seconds grace period
+        grace_period = 10  # 10 seconds grace period
         
         # Get active campaign assignments
         active_campaign_tabs = set()

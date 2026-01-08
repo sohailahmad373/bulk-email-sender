@@ -750,7 +750,7 @@ def get_tabs():
     """Get all tabs with their connection status and cleanup stale ones"""
     current_user = g.current_user
     
-    # Manual cleanup on refresh - remove tabs offline for 3+ minutes
+    # Manual cleanup on refresh - remove tabs offline for 30+ seconds
     now = datetime.now()
     stale_tab_ids = []
     
@@ -758,7 +758,7 @@ def get_tabs():
     for tab in all_tabs:
         if not tab['connected'] and tab.get('last_disconnected'):
             time_since_disconnect = (now - tab['last_disconnected']).total_seconds()
-            if time_since_disconnect > 180:  # 3 minutes
+            if time_since_disconnect > 30:  # 30 seconds
                 stale_tab_ids.append(tab['id'])
     
     # Remove stale tabs
