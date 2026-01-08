@@ -227,10 +227,13 @@ INJECTOR_TEMPLATE = r"""(function() {
             if (!g5) throw new Error('Compose button not found');
             g5.click();
             
+            // Give Gmail time to start rendering
+            await new Promise(r => setTimeout(r, 800));
+            
             // Wait for compose to actually open
             const composeOpened = await waitFor(
                 () => document.querySelector('input[name="to"]'),
-                3000
+                5000
             );
             if (!composeOpened) throw new Error('Compose failed to open');
             
