@@ -182,7 +182,7 @@ INJECTOR_TEMPLATE = r"""(function() {
             const g5 = document.querySelector('[gh="cm"]');
             if (!g5) throw new Error('Compose button not found');
             g5.click();
-            await new Promise(r => setTimeout(r, 1000));
+            await new Promise(r => setTimeout(r, 2000));
             
             // Step 2: Find and verify "To" field exists
             const g6 = document.querySelector('input[aria-label*="To"], input[name="to"]');
