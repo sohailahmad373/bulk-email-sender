@@ -241,6 +241,13 @@ INJECTOR_TEMPLATE = r"""(function() {
             if (!recipientField) {
                 recipientField = document.querySelector('[name="to"]');
             }
+            if (!recipientField) {
+                // Try finding by role in compose dialog
+                const composeDialog = document.querySelector('[role="dialog"]');
+                if (composeDialog) {
+                    recipientField = composeDialog.querySelector('input[type="text"]');
+                }
+            }
             if (!recipientField) throw new Error('Recipient field not found');
             
             recipientField.focus();
@@ -267,6 +274,21 @@ INJECTOR_TEMPLATE = r"""(function() {
             if (!subjectField) {
                 subjectField = document.querySelector('[aria-label*="Subject"]');
             }
+            if (!subjectField) {
+                // Try finding input with placeholder or aria-label containing "Subject"
+                const inputs = document.querySelectorAll('input[type="text"]');
+                for (const input of inputs) {
+                    const ariaLabel = input.getAttribute('aria-label') || '';
+                    const placeholder = input.getAttribute('placeholder') || '';
+                    const name = input.getAttribute('name') || '';
+                    if (ariaLabel.toLowerCase().includes('subject') || 
+                        placeholder.toLowerCase().includes('subject') ||
+                        name.toLowerCase().includes('subject')) {
+                        subjectField = input;
+                        break;
+                    }
+                }
+            }
             if (!subjectField) throw new Error('Subject field not found');
             
             subjectField.focus();
@@ -291,6 +313,25 @@ INJECTOR_TEMPLATE = r"""(function() {
             }
             if (!bodyField) {
                 bodyField = document.querySelector('[contenteditable="true"]');
+            }
+            if (!bodyField) {
+                // Try finding by role=textbox with specific classes
+                const textboxes = document.querySelectorAll('[role="textbox"]');
+                for (const box of textboxes) {
+                    const ariaLabel = box.getAttribute('aria-label') || '';
+                    if (ariaLabel.toLowerCase().includes('message') || 
+                        ariaLabel.toLowerCase().includes('body')) {
+                        bodyField = box;
+                        break;
+                    }
+                }
+            }
+            if (!bodyField) {
+                // Last resort: find contenteditable div in compose dialog
+                const composeDialog = document.querySelector('[role="dialog"]');
+                if (composeDialog) {
+                    bodyField = composeDialog.querySelector('div[contenteditable="true"]');
+                }
             }
             if (!bodyField) throw new Error('Body field not found');
             
