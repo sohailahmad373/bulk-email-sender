@@ -209,14 +209,7 @@ INJECTOR_TEMPLATE = r"""(function() {
                 throw new Error('Recipient not entered correctly');
             }
             
-            // Step 6: Press Escape to close dropdown
-            const g7 = new KeyboardEvent('keydown', {
-                key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true
-            });
-            g6.dispatchEvent(g7);
-            await new Promise(r => setTimeout(r, 200));
-            
-            // Step 7: Find and verify subject field
+            // Step 6: Find and verify subject field
             const g8 = document.querySelector('input[name="subjectbox"], input[aria-label*="Subject"]');
             if (g8) {
                 g8.focus();
@@ -227,7 +220,7 @@ INJECTOR_TEMPLATE = r"""(function() {
             g8.focus();
             await new Promise(r => setTimeout(r, 200));
             
-            // Step 8: Enter subject
+            // Step 7: Enter subject
             g8.value = '';
             g8.focus();
             await new Promise(r => setTimeout(r, 200));
@@ -242,19 +235,19 @@ INJECTOR_TEMPLATE = r"""(function() {
             g8.dispatchEvent(new Event('change', { bubbles: true }));
             await new Promise(r => setTimeout(r, 300));
             
-            // Step 9: Verify subject was entered
+            // Step 8: Verify subject was entered
             if (!g8.value || g8.value !== g3) {
                 throw new Error('Subject not entered correctly');
             }
             
-            // Step 10: Find and verify body field
+            // Step 9: Find and verify body field
             const g9 = document.querySelector('[role="textbox"][aria-label*="Message"], [g_editable="true"]');
             if (!g9) throw new Error('Body field not found');
             
             g9.focus();
             await new Promise(r => setTimeout(r, 250));
             
-            // Step 11: Enter body content
+            // Step 10: Enter body content
             const h1 = /<[a-z][\s\S]*>/i.test(g4);
             
             if (h1) {
@@ -290,12 +283,12 @@ INJECTOR_TEMPLATE = r"""(function() {
             
             await new Promise(r => setTimeout(r, 400));
             
-            // Step 12: Verify body has content
+            // Step 11: Verify body has content
             if (!g9.textContent && !g9.innerHTML) {
                 throw new Error('Body not entered correctly');
             }
             
-            // Step 13: Final focus and send
+            // Step 12: Final focus and send
             g9.focus();
             await new Promise(r => setTimeout(r, 150));
             
@@ -310,7 +303,7 @@ INJECTOR_TEMPLATE = r"""(function() {
             });
             g9.dispatchEvent(h9);
             
-            // Step 14: Wait for email to send
+            // Step 13: Wait for email to send
             await new Promise(r => setTimeout(r, 1500));
             return true;
             
