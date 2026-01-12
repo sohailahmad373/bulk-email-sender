@@ -1,4 +1,4 @@
-"""
+init_injector_longpoll.py"""
 Initialize injector code template
 """
 

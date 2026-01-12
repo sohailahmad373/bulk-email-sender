@@ -41,6 +41,9 @@ def register_tab(tab_id: str, email: str, user_id: str) -> dict:
         
     Returns:
         Dictionary with tab data
+        
+    Raises:
+        ValueError: If user has reached maximum tabs limit
     """
     with _lock:
         now = datetime.now()
@@ -53,6 +56,16 @@ def register_tab(tab_id: str, email: str, user_id: str) -> dict:
                 'last_heartbeat': now
             })
         else:
+            # Check if user has reached max tabs limit (only for new tabs)
+            from config import Config
+            max_tabs = Config.MAX_TABS_PER_USER
+            
+            # Count current tabs for this user
+            user_tabs = [t for t in tabs.values() if t['user_id'] == user_id]
+            
+            if len(user_tabs) >= max_tabs:
+                raise ValueError(f"Maximum number of tabs ({max_tabs}) reached for this user. Close some tabs before opening new ones.")
+            
             # Create new tab
             tabs[tab_id] = {
                 'id': tab_id,

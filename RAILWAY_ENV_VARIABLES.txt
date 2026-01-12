@@ -1,0 +1,51 @@
+# Railway Environment Variables
+# Copy these to Railway dashboard when deploying
+# Last updated: 2026-01-12
+
+# =============================================================================
+# REQUIRED VARIABLES
+# =============================================================================
+
+DB_HOST=aws-1-ap-northeast-2.pooler.supabase.com
+DB_NAME=postgres
+DB_USER=postgres.ztaghgmyvdknsvxvxffp
+DB_PASSWORD=flashestimating.com@gmail.com
+DB_PORT=6543
+DATABASE_URL=postgresql://postgres.ztaghgmyvdknsvxvxffp:flashestimating.com%40gmail.com@aws-1-ap-northeast-2.pooler.supabase.com:6543/postgres
+JWT_SECRET_KEY=ijFTeKXMR0Ho7RrIKoXPkABrpNF6qNvMgNW4-zVQ7rQ
+SESSION_SECRET_KEY=w7UKhaNFubJJBPFfiooGRnSgW42sJt30l3xDP-VtOyU
+SECRET_KEY=flashestimating.com@gmail.com_SECRET_KEY
+SUPABASE_URL=https://ztaghgmyvdknsvxvxffp.supabase.co
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_PaPtitl6mTrPHZL1MnBfLg_dUT3Q-2H
+
+# =============================================================================
+# PERFORMANCE SETTINGS (RECOMMENDED)
+# =============================================================================
+
+DB_POOL_MIN=5
+DB_POOL_MAX=20
+LONG_POLL_TIMEOUT=5
+LONG_POLL_CHECK_INTERVAL=0.5
+DASHBOARD_POLL_TIMEOUT=20
+DASHBOARD_POLL_CHECK_INTERVAL=0.5
+TAB_IDLE_TIMEOUT=300
+MAX_TABS_PER_USER=10
+MAX_ACTIVE_USERS=100
+MAX_CAMPAIGNS_PER_USER=10
+MAX_NORMAL_USERS=100
+ENABLE_DASHBOARD_LONGPOLL=True
+DEBUG=False
+
+# =============================================================================
+# DEPLOYMENT INSTRUCTIONS
+# =============================================================================
+#
+# 1. Go to Railway dashboard: https://railway.app/dashboard
+# 2. Click "New Project" → "Deploy from GitHub repo"
+# 3. Select repository: sohailahmad373/bulk-email-sender
+# 4. Go to service → Variables tab
+# 5. Copy-paste each variable above (one per line)
+# 6. Railway will auto-deploy using Procfile
+# 7. Get your new Railway URL from the Deployments tab
+#
+# =============================================================================

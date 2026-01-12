@@ -680,10 +680,13 @@ def register_tab_http():
     if not all([tab_id, email, user_id]):
         return jsonify({'error': 'Missing required fields'}), 400
     
-    # Register tab
-    tab = data_store.register_tab(tab_id, email, user_id)
-    
-    return jsonify({'message': 'Tab registered', 'tab_id': tab_id}), 201
+    try:
+        # Register tab (may raise ValueError if max tabs reached)
+        tab = data_store.register_tab(tab_id, email, user_id)
+        return jsonify({'message': 'Tab registered', 'tab_id': tab_id}), 201
+    except ValueError as e:
+        # Max tabs limit reached
+        return jsonify({'error': str(e)}), 429  # 429 Too Many Requests
 
 
 @app.route('/api/tabs/<tab_id>/long-poll', methods=['GET'])
