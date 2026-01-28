@@ -80,7 +80,7 @@ def initialize_pool(minconn=None, maxconn=None):
 
 def get_connection():
     """
-    Get a connection from the pool
+    Get a connection from the pool with validation
     
     Returns:
         psycopg2 connection object
@@ -92,6 +92,20 @@ def get_connection():
     
     try:
         conn = _connection_pool.getconn()
+        
+        # Validate connection is alive
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute("SELECT 1")
+        except (psycopg2.OperationalError, psycopg2.InterfaceError):
+            # Connection is dead, close it and get a new one
+            logger.warning("Stale connection detected, getting fresh connection")
+            try:
+                conn.close()
+            except:
+                pass
+            conn = _connection_pool.getconn()
+        
         return conn
     except Exception as e:
         logger.error(f"Failed to get connection from pool: {e}")
